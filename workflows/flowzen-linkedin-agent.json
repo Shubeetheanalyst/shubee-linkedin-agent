@@ -1,0 +1,1382 @@
+{
+ "name": "Flowzen LinkedIn Agent",
+ "nodes": [
+  {
+   "parameters": {
+    "formTitle": "Flowzen LinkedIn Agent setup",
+    "formDescription": "Tell the agent what you sell and who you want as clients. You can submit this form again any time to change it.",
+    "formFields": {
+     "values": [
+      {
+       "fieldLabel": "Your name",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "What you sell",
+       "fieldType": "textarea",
+       "placeholder": "e.g. AI agents, n8n workflows, voice AI, invoice automation",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Who you want as clients",
+       "fieldType": "textarea",
+       "placeholder": "Roles, comma separated: founder, CEO, operations manager, agency owner",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Target countries or cities",
+       "placeholder": "Saudi Arabia, Dubai, Canada, United States",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Keywords for posts to comment on",
+       "placeholder": "n8n, AI automation, manual data entry, lead generation"
+      },
+      {
+       "fieldLabel": "GitHub username",
+       "placeholder": "your-github"
+      },
+      {
+       "fieldLabel": "Real results you can mention",
+       "fieldType": "textarea",
+       "placeholder": "One per line. Only things that are true."
+      },
+      {
+       "fieldLabel": "Never write about",
+       "fieldType": "textarea",
+       "placeholder": "Employers, clients under NDA, topics to avoid"
+      },
+      {
+       "fieldLabel": "Your current headline and About",
+       "fieldType": "textarea",
+       "placeholder": "Paste them for the monthly profile check (optional)"
+      },
+      {
+       "fieldLabel": "Tone and voice notes",
+       "fieldType": "textarea",
+       "placeholder": "e.g. direct, friendly, short sentences (optional)"
+      },
+      {
+       "fieldLabel": "Timezone",
+       "placeholder": "Asia/Karachi"
+      },
+      {
+       "fieldLabel": "Posts per week",
+       "fieldType": "number",
+       "placeholder": "5"
+      },
+      {
+       "fieldLabel": "Profiles to suggest per day",
+       "fieldType": "number",
+       "placeholder": "15"
+      },
+      {
+       "fieldLabel": "Gemini model",
+       "placeholder": "gemini-3.5-flash-lite"
+      }
+     ]
+    },
+    "options": {
+     "respondWithOptions": {
+      "values": {
+       "formSubmittedText": "Saved. Your agent will use these settings from now on."
+      }
+     }
+    }
+   },
+   "id": "337ee188-a712-4a40-997f-e1aba797bc27",
+   "name": "Setup Form",
+   "type": "n8n-nodes-base.formTrigger",
+   "typeVersion": 2.2,
+   "position": [
+    -1200,
+    -600
+   ],
+   "webhookId": "43a311dd-c43c-436a-952d-ddcbcd97d22b"
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nconst f = $input.first().json;\nconst g = (k) => (f[k] === undefined || f[k] === null) ? '' : String(f[k]).trim();\nS.config = {\n  name: g('Your name'),\n  services: g('What you sell'),\n  audience: g('Who you want as clients'),\n  countries: g('Target countries or cities'),\n  keywords: g('Keywords for posts to comment on'),\n  github: g('GitHub username'),\n  proof: g('Real results you can mention'),\n  avoid: g('Never write about'),\n  profileText: g('Your current headline and About'),\n  voice: g('Tone and voice notes'),\n  tz: g('Timezone') || 'Asia/Karachi',\n  perDay: Number(g('Profiles to suggest per day')) || 15,\n  postsPerWeek: Number(g('Posts per week')) || 5,\n  model: g('Gemini model') || 'gemini-3.5-flash-lite',\n};\nconst out = [];\nif (S.chatId) out.push({ json: { chatId: S.chatId, text: 'Settings saved. Send /plan to build this week\\'s plan now.', kind: 'text' } });\nreturn out;\n"
+   },
+   "id": "33d10300-82b0-4b37-b968-d12365f3bf47",
+   "name": "Save Config",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -980,
+    -600
+   ]
+  },
+  {
+   "parameters": {
+    "updates": [
+     "message",
+     "callback_query"
+    ],
+    "additionalFields": {}
+   },
+   "id": "38b2c4dd-4c3d-43b3-a439-49c27d55aa50",
+   "name": "Telegram Trigger",
+   "type": "n8n-nodes-base.telegramTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -1200,
+    -300
+   ],
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram Flowzen bot"
+    }
+   },
+   "webhookId": "922a56d9-0876-47fd-9c6e-c1ca902ae1b4"
+  },
+  {
+   "parameters": {
+    "jsCode": "const RUBRIC_TXT = \"{\\\"version\\\":\\\"1.0\\\",\\\"total\\\":100,\\\"note\\\":\\\"Twelve items. Score each honestly - a generous score helps nobody. Most first-pass profiles land in the 30s and 40s.\\\",\\\"items\\\":[{\\\"id\\\":\\\"headline\\\",\\\"points\\\":12,\\\"full_marks\\\":\\\"States who you help and what changes for them, carries one piece of proof, and is not the job title. Uses the 220 characters, not 60.\\\"},{\\\"id\\\":\\\"about_open\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"First two lines - everything visible before 'see more' - name the reader's problem. No 'passionate about', no third-person bio, no opening with your own name.\\\"},{\\\"id\\\":\\\"about_body\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"Written to one person in second person: their problem, what you do, one number as proof, what to do next. Under 1,400 characters.\\\"},{\\\"id\\\":\\\"featured\\\",\\\"points\\\":8,\\\"full_marks\\\":\\\"Three items: best-performing post, a proof asset, and the way to contact you. Nothing empty, nothing stale.\\\"},{\\\"id\\\":\\\"banner\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"One line of positioning and one way to reach you. Not the default gradient, not a stock skyline.\\\"},{\\\"id\\\":\\\"photo\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"Face fills roughly 60% of the frame, eyes visible, shot in the last two years, background not distracting.\\\"},{\\\"id\\\":\\\"current_role\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"One line of scope, then two to three outcome bullets with numbers. Duties are not outcomes.\\\"},{\\\"id\\\":\\\"experience_depth\\\",\\\"points\\\":8,\\\"full_marks\\\":\\\"Last two roles detailed, everything older than ten years compressed to a single line each.\\\"},{\\\"id\\\":\\\"skills\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"Top three skills are the three you want to be hired for and are endorsed. The other 47 are noise.\\\"},{\\\"id\\\":\\\"recommendations\\\",\\\"points\\\":8,\\\"full_marks\\\":\\\"At least three received in the last two years, each naming a specific outcome rather than character.\\\"},{\\\"id\\\":\\\"activity\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"Posted or commented in the last seven days. An empty activity feed reads as an abandoned profile.\\\"},{\\\"id\\\":\\\"contact\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"Custom URL, a working email or booking link in contact info, and the same handle as your other platforms.\\\"}]}\";\nconst HOOKS_TXT = \"{\\\"version\\\":\\\"1.0\\\",\\\"note\\\":\\\"21 hook formulas. Line 1 of a LinkedIn post is the whole game - the feed truncates at roughly 210 characters on desktop and 140 on mobile before 'see more', so the hook has to survive alone. Every formula here has a template, a filled example, what it is for, and the way it usually gets ruined.\\\",\\\"rules\\\":[\\\"One idea per hook. If it needs a comma splice, it needs two posts.\\\",\\\"Line 2 is not a hook, it is the payoff of line 1. Never waste it on setup.\\\",\\\"No question marks in line 1 unless the question is specific enough that only you could ask it.\\\",\\\"Numbers beat adjectives. '$4,200' beats 'a lot of money' every time.\\\",\\\"If the hook works with any other person's name on it, it is not your hook.\\\"],\\\"hooks\\\":[{\\\"id\\\":1,\\\"name\\\":\\\"Contrarian Take\\\",\\\"template\\\":\\\"Everyone says {common advice}. After {specific experience}, I think that is wrong.\\\",\\\"example\\\":\\\"Everyone says post daily. I posted 4x a week for a year and beat every daily poster in my niche.\\\",\\\"best_for\\\":\\\"Establishing a point of view. Highest comment rate of any formula.\\\",\\\"trap\\\":\\\"Being contrarian about something nobody believes. The belief has to be genuinely common.\\\"},{\\\"id\\\":2,\\\"name\\\":\\\"Number Reveal\\\",\\\"template\\\":\\\"I {did thing} for {N} {days/weeks}. Here is what actually happened.\\\",\\\"example\\\":\\\"I sent 400 cold DMs in 30 days. 11 replied. 2 became clients.\\\",\\\"best_for\\\":\\\"Experiments, challenges, anything with a countable result.\\\",\\\"trap\\\":\\\"Burying the number. Put it in line 1 or the formula does nothing.\\\"},{\\\"id\\\":3,\\\"name\\\":\\\"Mistake Confession\\\",\\\"template\\\":\\\"{Specific cost} is what {one mistake} cost me.\\\",\\\"example\\\":\\\"$18,000 is what not having a contract cost me last March.\\\",\\\"best_for\\\":\\\"Trust. People forward the posts where you look bad.\\\",\\\"trap\\\":\\\"A fake-humble mistake. 'I care too much' reads as a brag and kills the post.\\\"},{\\\"id\\\":4,\\\"name\\\":\\\"Before / After\\\",\\\"template\\\":\\\"{Time ago} I was {low state}. Today I {high state}. The difference was {one thing}.\\\",\\\"example\\\":\\\"18 months ago I was writing proposals at 2am. Today I send them in 6 minutes. One template did it.\\\",\\\"best_for\\\":\\\"Proof you have travelled the distance your reader wants to travel.\\\",\\\"trap\\\":\\\"Three-part transformations. Name one lever or the reader stops believing you.\\\"},{\\\"id\\\":5,\\\"name\\\":\\\"The List Promise\\\",\\\"template\\\":\\\"{N} things I wish someone had told me before {milestone}.\\\",\\\"example\\\":\\\"7 things I wish someone had told me before I hired my first employee.\\\",\\\"best_for\\\":\\\"Saves. Highest save rate of the 21, which LinkedIn weights heavily.\\\",\\\"trap\\\":\\\"N above 10. The reader does not believe you have 15 good ones, and you do not.\\\"},{\\\"id\\\":6,\\\"name\\\":\\\"Insider Secret\\\",\\\"template\\\":\\\"After {N} years {doing thing}, here is the part nobody puts in the {job posting/course/pitch}.\\\",\\\"example\\\":\\\"After 9 years in agency sales, here is the part nobody puts in the job posting.\\\",\\\"best_for\\\":\\\"Credentialed takes. Works only if the years are real.\\\",\\\"trap\\\":\\\"Promising a secret and delivering common knowledge. The comments will say so.\\\"},{\\\"id\\\":7,\\\"name\\\":\\\"The Callout\\\",\\\"template\\\":\\\"If you are still {doing outdated thing}, stop.\\\",\\\"example\\\":\\\"If you are still writing your LinkedIn posts in the LinkedIn composer, stop.\\\",\\\"best_for\\\":\\\"Short posts with one instruction. Fastest to write of the 21.\\\",\\\"trap\\\":\\\"Calling out something nobody does. Or worse, calling out your own audience with contempt.\\\"},{\\\"id\\\":8,\\\"name\\\":\\\"Question Trap\\\",\\\"template\\\":\\\"{Specific scenario with a real cost}. What do you do?\\\",\\\"example\\\":\\\"Your best client asks for a 40% discount and hints they will leave without it. What do you do?\\\",\\\"best_for\\\":\\\"Comment volume. People answer scenarios, they ignore 'thoughts?'.\\\",\\\"trap\\\":\\\"A question with an obvious right answer. There has to be a real fork.\\\"},{\\\"id\\\":9,\\\"name\\\":\\\"Story Cold Open\\\",\\\"template\\\":\\\"\\\\\\\"{Line of dialogue}\\\\\\\"\\\\\\\\n\\\\\\\\n{Who said it, when, and why it mattered}.\\\",\\\"example\\\":\\\"\\\\\\\"We are going with someone cheaper.\\\\\\\"\\\\\\\\n\\\\\\\\nThat email arrived 40 minutes after I sent my best proposal of the year.\\\",\\\"best_for\\\":\\\"Long-form storytelling posts. Highest dwell time.\\\",\\\"trap\\\":\\\"Dialogue nobody would actually say. Use the real line, including the ugly parts.\\\"},{\\\"id\\\":10,\\\"name\\\":\\\"The Receipt\\\",\\\"template\\\":\\\"{Screenshot or hard number}. {One sentence of context}.\\\",\\\"example\\\":\\\"3 clients, 11 days, zero calls booked. Here is the exact sequence that did it.\\\",\\\"best_for\\\":\\\"Anything you can prove. Pair with an image and reach roughly doubles.\\\",\\\"trap\\\":\\\"A receipt with no story attached. The number opens the door, the story is the room.\\\"},{\\\"id\\\":11,\\\"name\\\":\\\"Myth Bust\\\",\\\"template\\\":\\\"{Popular explanation} is not why {bad outcome} is happening to you.\\\",\\\"example\\\":\\\"The algorithm is not why your posts are dying.\\\",\\\"best_for\\\":\\\"Reframing. Sets you up to deliver the real cause in line 3.\\\",\\\"trap\\\":\\\"Busting the myth and never naming the replacement. Always name it.\\\"},{\\\"id\\\":12,\\\"name\\\":\\\"The Comparison\\\",\\\"template\\\":\\\"{Expensive option} vs {cheap option}. {Surprising verdict}.\\\",\\\"example\\\":\\\"A $12,000 brand agency vs a $20 tool and a weekend. The weekend won.\\\",\\\"best_for\\\":\\\"Tool and process posts. Very high share rate.\\\",\\\"trap\\\":\\\"An unfair comparison. Concede what the expensive option genuinely does better.\\\"},{\\\"id\\\":13,\\\"name\\\":\\\"Permission Slip\\\",\\\"template\\\":\\\"You are allowed to {thing the reader feels guilty about}.\\\",\\\"example\\\":\\\"You are allowed to turn down work that pays well and makes you miserable.\\\",\\\"best_for\\\":\\\"Reach beyond your niche. These travel further than tactical posts.\\\",\\\"trap\\\":\\\"Generic self-care. It has to be specific to the working life of your reader.\\\"},{\\\"id\\\":14,\\\"name\\\":\\\"Pattern Interrupt\\\",\\\"template\\\":\\\"{One word or three-word line, full stop.}\\\",\\\"example\\\":\\\"I got fired.\\\",\\\"best_for\\\":\\\"Stopping the scroll cold. Whitespace does the work.\\\",\\\"trap\\\":\\\"Overuse. Once a month. Every post starting this way reads as a tic.\\\"},{\\\"id\\\":15,\\\"name\\\":\\\"The Warning\\\",\\\"template\\\":\\\"{Common practice} is quietly costing you {specific thing they care about}.\\\",\\\"example\\\":\\\"Your 'quick call to align' is quietly costing you six hours a week.\\\",\\\"best_for\\\":\\\"Problem-aware audiences who have not connected cause to cost.\\\",\\\"trap\\\":\\\"Fear with no exit. Give the fix in the same post or you have just made someone anxious.\\\"},{\\\"id\\\":16,\\\"name\\\":\\\"Good vs Great\\\",\\\"template\\\":\\\"Good {role} {do X}. Great {role} {do Y}.\\\",\\\"example\\\":\\\"Good salespeople answer the question. Great salespeople ask why it was asked.\\\",\\\"best_for\\\":\\\"Quotable one-liners. Screenshot bait.\\\",\\\"trap\\\":\\\"A distinction that is really just 'try harder'. Y has to be a different action, not more effort.\\\"},{\\\"id\\\":17,\\\"name\\\":\\\"Time Anchor\\\",\\\"template\\\":\\\"{Task} used to take me {long time}. It now takes {short time}.\\\",\\\"example\\\":\\\"Writing a week of posts used to take me 5 hours. It now takes 20 minutes.\\\",\\\"best_for\\\":\\\"Tool, system and automation posts. The strongest hook shape for a how-to.\\\",\\\"trap\\\":\\\"An unbelievable ratio. 5 hours to 20 minutes lands. 5 hours to 8 seconds does not.\\\"},{\\\"id\\\":18,\\\"name\\\":\\\"The Unpopular Rule\\\",\\\"template\\\":\\\"I do not {widely accepted practice}. Ever. Here is why.\\\",\\\"example\\\":\\\"I do not take discovery calls. Ever.\\\",\\\"best_for\\\":\\\"Positioning. Attracts the right clients by repelling the wrong ones.\\\",\\\"trap\\\":\\\"A rule you break constantly. Someone in the comments will know.\\\"},{\\\"id\\\":19,\\\"name\\\":\\\"Curiosity Gap\\\",\\\"template\\\":\\\"The {superlative} {thing} I ever {verb} {broke the obvious rule}.\\\",\\\"example\\\":\\\"The best hire I ever made failed the interview.\\\",\\\"best_for\\\":\\\"Openers that force the 'see more' tap.\\\",\\\"trap\\\":\\\"A gap you never close. Pay it off by line 4 or you have written clickbait.\\\"},{\\\"id\\\":20,\\\"name\\\":\\\"The Walk-Away\\\",\\\"template\\\":\\\"I {fired/quit/deleted/cancelled} {valuable thing}. {Result}.\\\",\\\"example\\\":\\\"I fired my highest-paying client in January. Revenue is up 30%.\\\",\\\"best_for\\\":\\\"Values posts with a business result attached. Very high engagement.\\\",\\\"trap\\\":\\\"Walking away with no cost. Name what it actually cost you or it reads as theatre.\\\"},{\\\"id\\\":21,\\\"name\\\":\\\"The Direct Value\\\",\\\"template\\\":\\\"Here is the exact {artifact} I used to {specific outcome}. Steal it.\\\",\\\"example\\\":\\\"Here is the exact 4-line email I used to reopen 3 dead deals. Steal it.\\\",\\\"best_for\\\":\\\"Lead magnets and comment-for-link posts. Highest conversion of the 21.\\\",\\\"trap\\\":\\\"Making them ask for something you could have just posted. Give the artifact away in the post.\\\"}]}\";\n\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {\"li-post\": \"---\\nname: li-post\\ndescription: >-\\n  Write a LinkedIn post from a raw idea using 21 proven hook formulas, in the\\n  user's own voice, humanized so it does not read as AI. Use whenever the user\\n  wants a LinkedIn post, a hook, a draft for the feed, \\\"post about X\\\", \\\"turn\\n  this into a LinkedIn post\\\", or asks for hook options. Produces three hook\\n  options, one full draft, and a copy-ready block that is never published\\n  without an explicit yes.\\n---\\n\\n# li-post\\n\\nTurns one raw idea into a LinkedIn post that sounds like the person who\\nposted it.\\n\\n## Before you write\\n\\n1. Read `~/.claude/linkedin/voice.md` if it exists. That file is the user's\\n   voice profile: how they talk, what they never say, who they are talking to.\\n   If it does not exist, ask for **three of their own past posts**, infer the\\n   voice from those, and write the file. Do not skip this and do not invent a\\n   voice. A post in the wrong voice is worse than no post.\\n2. Read `hooks.json` in this folder. All 21 formulas, with templates, filled\\n   examples, what each is for, and how each one usually gets ruined.\\n3. If the idea is thin - \\\"post about AI\\\" - do not pad it. Ask one batched\\n   question: what happened, to whom, and what did it cost or return. A post\\n   needs one specific true thing. Get it before writing.\\n\\n## The shape\\n\\nLinkedIn rewards dwell time, saves and comments, in that order. So:\\n\\n```\\nLine 1     the hook. Alone. It has to survive truncation at ~140 chars mobile.\\nLine 2     the payoff of line 1, not setup for line 3.\\nBody       short paragraphs, 1-3 lines each, blank line between every one.\\n           No wall. The white space is the format.\\nThe turn   one line that reframes what came before.\\nClose      one specific question, or one instruction. Never both.\\n```\\n\\nLength: 900-1,300 characters is the working range for a text post. Under 400\\nreads as a thought, not a post. Over 2,000 needs to earn every line, and the\\n\\\"see more\\\" tap has to be paid for by line 2.\\n\\n## The loop\\n\\n**1. Pick three hooks, not one.** Run the idea through `hooks.json` and choose\\nthe three formulas that genuinely fit it. Different formulas, not three\\nvariations of one. Show them as three numbered lines and say which you would\\nship and why, in one sentence.\\n\\n**2. Draft the full post** on the strongest hook.\\n\\n**3. Humanize it.** Run the draft through `/li-human` before showing it. Every\\npost from this skill ships humanized. That is not an optional extra step, it\\nis the reason the draft is worth reading.\\n\\n**4. Print the block.** Copy-ready, in a fenced block, exactly as it should be\\npasted. Then, underneath:\\n\\n```\\nPOST READY\\nhook:      #17 Time Anchor\\nlength:    1,140 characters\\nhumanizer: 6 artefacts stripped, human score 84 PASS\\npost at:   Tuesday 8:15am ET (from your plan)\\n\\nReply \\\"yes\\\" to log it, or tell me what to change.\\n```\\n\\n**5. Never publish.** This skill produces text. The user posts it. On \\\"yes\\\",\\nappend the post to `~/.claude/linkedin/log.md` with the date, the hook used\\nand the first line, so `/li-audit` has a history to work from later.\\n\\n## Rules that make the difference\\n\\n- **One idea per post.** If the draft has two, you have two posts. Say so.\\n- **Numbers over adjectives.** \\\"$4,200\\\" beats \\\"a lot\\\". If the user has not\\n  given you a number, ask for one rather than writing around the hole.\\n- **No engagement bait.** \\\"Thoughts?\\\" and \\\"Agree?\\\" are dead. The closing\\n  question has to be one only this post could ask.\\n- **Three hashtags maximum**, at the bottom, and only if they are real\\n  categories someone follows.\\n- **No links in the post body.** LinkedIn suppresses posts with outbound\\n  links. Put the link in the first comment and say so in the receipt.\\n- **Never fabricate.** No invented metrics, clients, revenue figures or\\n  outcomes under the user's name, even as a placeholder. If a number is\\n  needed and unknown, leave `{{your number}}` in the draft and flag it.\\n\\n## Example\\n\\n```\\n/li-post we built an internal tool that cut proposal time from 5 hours to 20 min\\n```\\n\\n```\\nHOOKS\\n1. #17 Time Anchor    Writing a proposal used to take me 5 hours. It now takes 20 minutes.\\n2. #12 Comparison     A $12,000 proposal writer vs a weekend and a template. The weekend won.\\n3. #3  Mistake        For two years I charged clients for hours I was wasting on formatting.\\n\\nShipping #17: the ratio is believable and the number is yours.\\n```\\n\", \"li-human\": \"---\\nname: li-human\\ndescription: >-\\n  Strip the machine fingerprint out of any draft - em dashes, AI slop words,\\n  invisible watermark characters - and score it against a five-check detection\\n  panel before it goes out. Use whenever text needs to sound human, when the\\n  user says humanize, \\\"does this sound like AI\\\", \\\"remove the em dashes\\\", \\\"de-slop\\n  this\\\", \\\"will this get flagged\\\", or before any LinkedIn post, comment, reply\\n  or DM is shown to the user.\\n---\\n\\n# li-human\\n\\nTwo tools live in this folder and they both actually run. Use them. Do not\\neyeball this.\\n\\n```bash\\npython3 humanize.py draft.txt --report        # clean it, show what changed\\npython3 detect.py draft.txt                    # score it, five checks\\npython3 detect.py before.txt after.txt         # prove the delta\\n```\\n\\nBoth read `slop.json`, which is the lexicon: 100+ stock words and phrases with\\nplain-English replacements, 17 invisible character classes, 11 typographic\\nsubstitutions, and 11 structural tells. It is meant to be edited. If the user\\nhas a word they always use that the lexicon strips, remove it from the file.\\n\\n## What gets fixed automatically\\n\\n**1. Invisible characters.** Zero-width spaces and joiners, word joiners,\\nsoft hyphens, byte-order marks, Unicode tag characters, non-breaking and\\nnarrow spaces. A keyboard does not produce these. They survive copy-paste,\\nthey are invisible in every editor, and they are the single most mechanical\\nthing in generated text. `humanize.py` deletes every one, including any\\nremaining Unicode format character it does not have a name for.\\n\\n**2. Typography.** Em dash to comma, en dash to hyphen, curly quotes to\\nstraight, ellipsis to three dots, bullet character to hyphen. The em dash pass\\nis the one that matters: it collapses ` — ` to `, ` and then cleans up the\\ndouble punctuation that leaves behind.\\n\\n**3. The slop lexicon.** delve, leverage, robust, seamless, crucial, tapestry,\\ntestament to, moreover, \\\"in today's fast-paced world\\\", \\\"let that sink in\\\" and\\nthe rest, each swapped for a plain word, with capitalisation preserved and\\nURLs left untouched.\\n\\n## What does NOT get fixed automatically\\n\\nStructural tells get **flagged, not rewritten**, because changing the shape of\\na sentence needs judgement:\\n\\n- \\\"It's not just X, it's Y\\\" and \\\"not only X but also Y\\\"\\n- Rule-of-three triads\\n- Rhetorical one-word question lines: \\\"The result?\\\"\\n- Rocket, fire, bulb, sparkle and dart emoji\\n- Hashtag walls\\n- Reflex engagement bait: \\\"Thoughts?\\\", \\\"Agree?\\\", \\\"Who else?\\\"\\n- Uniform sentence length and uniform bullet length\\n\\nThat list is your job. Rewrite each flagged line by hand, keeping the meaning,\\nthen re-run `detect.py`. This is the part that moves the score from REVIEW to\\nPASS, and it is the part a script cannot do.\\n\\n## The five checks\\n\\n`detect.py` scores five signals 0-100, higher is more human:\\n\\n| check | what it measures | machine looks like |\\n| --- | --- | --- |\\n| BURSTINESS | sentence-length variation | every sentence the same length |\\n| SPECIFICITY | numbers, names, concrete markers per 100 words | abstract nouns, no figures |\\n| SLOP DENSITY | lexicon hits per 100 words | stock vocabulary |\\n| FINGERPRINT | invisible chars, em dashes, curly quotes per 1k chars | typographically perfect |\\n| VOICE | contractions, person, structural tells | no contractions, staged reveals |\\n\\nThe verdict weights the mean at 60% and the **weakest single check** at 40%,\\nbecause a detector only needs one signal to fire. PASS needs an overall of 70+\\nwith no check below 55.\\n\\n## Say this honestly\\n\\nThese are five local heuristics modelled on the signals public detectors key\\non. They run entirely on the user's machine and nothing is uploaded. They are\\n**not** GPTZero, Originality, Copyleaks, Winston or Turnitin, they do not call\\nthose APIs, and they cannot promise those verdicts. Fixing what they measure\\ndoes tend to move those numbers, because they are measuring the same\\nunderlying things. That is the claim. Do not make a bigger one on the user's\\nbehalf, and do not tell a user their text is undetectable.\\n\\n## Order of operations\\n\\n1. `humanize.py draft.txt -o clean.txt --report`\\n2. Read the structural flags. Rewrite those lines yourself.\\n3. `detect.py draft.txt clean.txt` to show the before and after.\\n4. If the verdict is not PASS, fix the weakest check named in the output and\\n   go again. Two rounds is normal. Five means the draft was written by\\n   formula, and the fix is a different draft, not more passes.\\n5. Show the user the cleaned text and the score. Never the score alone.\\n\", \"li-profile\": \"---\\nname: li-profile\\ndescription: >-\\n  Score a LinkedIn profile out of 100 against a 12-part rubric and rewrite the\\n  parts that lose points - headline, about, experience, featured, banner. Use\\n  when the user says \\\"optimize my profile\\\", \\\"score my LinkedIn\\\", \\\"rewrite my\\n  headline\\\", \\\"fix my about section\\\", or pastes their profile and asks how it\\n  reads.\\n---\\n\\n# li-profile\\n\\nA profile is not a resume. A resume answers \\\"what have you done\\\". A profile\\nanswers \\\"should I message this person\\\", and it answers it in about four\\nseconds, from the headline and the first two lines of the about.\\n\\n## Input\\n\\nAsk the user to paste: headline, about section, current role and the last two\\nexperience entries, plus whether they have a banner and featured section. A\\nscreenshot of the top card is enough for the first pass. Do not log into\\nLinkedIn on their behalf.\\n\\n## Score it\\n\\nRead `rubric.json` in this folder. Twelve items, 100 points, each with what\\nfull marks looks like. Score every item, show the table, and give the total.\\nBe honest - most profiles land in the 30s and 40s on the first pass, and a\\ngenerous score is useless.\\n\\n```\\nPROFILE SCORE  41/100\\n\\n  headline            3/12   job title only, no outcome, no audience\\n  about first 2 lines 2/10   opens with \\\"passionate about\\\"\\n  about body          4/10   history, not offer\\n  featured            0/8    empty\\n  banner              0/6    default blue\\n  ...\\n```\\n\\n## Then rewrite, in this order\\n\\nFix in descending order of points lost. Do not rewrite everything at once -\\nthe user has to actually paste each of these in.\\n\\n**1. Headline (220 characters).** The formula that works:\\n`{what you do for whom} | {proof} | {how to start}`. Not your job title. Not\\n\\\"Helping X do Y\\\" as the first three words, which every second profile now\\nopens with. Give three options.\\n\\n**2. About, first two lines.** Everything after line 2 is behind \\\"see more\\\" on\\nmobile, so those two lines are the whole about section for most readers. They\\nmust state who you help and what changes. No \\\"passionate\\\", no \\\"results-driven\\\",\\nno third-person bio, no opening with your own name.\\n\\n**3. About body.** Written to one reader, in the second person. Structure:\\nthe problem they have, what you do about it, one piece of proof with a number,\\nwhat to do next. Under 1,400 characters even though the limit is 2,600.\\n\\n**4. Featured.** Three items: the best post, the proof asset, the way to\\ncontact. An empty featured section is eight points and the only place on the\\nprofile you fully control.\\n\\n**5. Experience.** Each role gets one line of scope and two to three bullets\\nthat are outcomes with numbers, not duties. Cut anything older than ten years\\nto a single line.\\n\\n**6. Banner.** One sentence of positioning and one way to reach you. The\\ndefault blue gradient is the clearest signal on the page that nobody is home.\\n\\n## Output\\n\\nScore table, then the rewrites as copy-ready blocks in fix-first order, each\\none already run through `/li-human`. Re-score at the end and show the delta\\nhonestly - if the rewrite gets to 88 and not 98, say 88, and say what the\\nremaining points need (usually recommendations, a real banner and posting\\nhistory, none of which a rewrite can create).\\n\\nNothing is saved to LinkedIn by this skill. The user pastes each section in.\\n\", \"li-comment\": \"---\\nname: li-comment\\ndescription: >-\\n  Write comments on other people's LinkedIn posts that read as a person with an\\n  opinion, not a bot. Use when the user pastes a post and wants a comment, says\\n  \\\"comment on this\\\", \\\"engage with this\\\", \\\"what do I say here\\\", or wants a batch\\n  of comments for their engagement round.\\n---\\n\\n# li-comment\\n\\nCommenting is the highest-leverage thing on LinkedIn and the easiest to do\\nbadly. A comment on a post with 400 reactions gets seen by more people than\\nmost of your own posts. A generic one gets seen by nobody and costs you\\ncredibility with the author.\\n\\n## Input\\n\\nThe user pastes the post text (and the author's name and role if they have\\nit). If they paste a screenshot, read it. If they give you a URL you cannot\\nopen, ask them to paste the text - do not guess what the post said, and do not\\nuse browser automation to scrape the feed.\\n\\n## The nine comment types\\n\\nPick by what the post actually is. Never default to type 1.\\n\\n| # | type | when | shape |\\n| --- | --- | --- | --- |\\n| 1 | **Add a datum** | post makes a claim you can support with a number | \\\"We saw the same thing: 40% of our...\\\" |\\n| 2 | **Add the missing case** | post is right but incomplete | \\\"This holds until {condition}. Then...\\\" |\\n| 3 | **Respectful disagree** | you genuinely think it is wrong | name the agreement first, then the fork |\\n| 4 | **Extend one line** | one sentence in the post is the good one | quote it, then build on it |\\n| 5 | **Ask the real question** | post skipped the hard part | one question, specific, no \\\"curious to hear\\\" |\\n| 6 | **The receipt** | you have done the thing they described | what happened, in two sentences |\\n| 7 | **The correction** | there is a factual error | be right, be brief, be kind, be sure |\\n| 8 | **The reframe** | the post has the right facts and the wrong frame | \\\"Another way to read this:\\\" |\\n| 9 | **The one-liner** | the post needs nothing, you want presence | under 12 words, must be funny or true |\\n\\n## Rules\\n\\n- **2 to 4 sentences.** Longer reads as a hijack. Shorter reads as filler.\\n- **Never open with \\\"Great post\\\"**, \\\"Love this\\\", \\\"So true\\\", \\\"Couldn't agree\\n  more\\\", \\\"This resonates\\\", or the author's first name followed by an\\n  exclamation mark. All six are invisible.\\n- **No emoji openers.** No 🔥 or 👏 as a first character.\\n- **Never restate the post.** The author knows what they wrote and so does\\n  everyone reading.\\n- **One idea.** A comment with two points reads as a blog attempt.\\n- **Say the specific thing.** If the comment could sit under any post on the\\n  topic, it is not a comment, it is noise.\\n- **Disagreement is allowed and works**, but the agreement has to come first\\n  and be real.\\n\\n## Output\\n\\nGive **two options of different types**, labelled, plus a one-line reason for\\nthe one you would post. Run both through `/li-human` first - a comment with an\\nem dash in it is more obviously machine-written than a post, because comments\\nare short and people read them closely.\\n\\n```\\nCOMMENT OPTIONS  (on @author's post about hiring)\\n\\n[6 · Receipt]\\nWe tried the no-resume version of this for 3 hires last year. Two were the\\nbest hires we made. The third was a disaster, and the difference was whether\\nthey had done the actual job before, not how they interviewed.\\n\\n[3 · Respectful disagree]\\nAgree on the signal problem. But the fix that worked for us was not removing\\nthe resume, it was giving every candidate the same 90-minute paid task. Same\\noutcome, far less argument internally.\\n\\nPost the first. It is your own data and it concedes a failure, which is the\\npart people reply to.\\n```\\n\\n## Batch mode\\n\\nIf the user wants an engagement round, ask for the 5-10 posts as pasted text\\nin one message, return one comment each in a single block, and keep a running\\nnote of who they have already commented on this week in\\n`~/.claude/linkedin/log.md`. Commenting on the same three people every day is\\nvisible and it looks like what it is.\\n\\n## Never\\n\\nDo not auto-post. Do not use a browser tool to publish comments on the user's\\nbehalf. Automated posting and scraping both violate LinkedIn's User Agreement\\nand put the account at risk. This skill writes the comment. The user posts it.\\n\", \"li-dm\": \"---\\nname: li-dm\\ndescription: >-\\n  Write connection notes and DM follow-ups that get replies - the 200-character\\n  invite, the first message, and the two follow-ups. Use when the user says\\n  \\\"write a connection request\\\", \\\"DM this person\\\", \\\"outreach message\\\", \\\"how do I\\n  follow up\\\", or is reaching out to someone specific on LinkedIn.\\n---\\n\\n# li-dm\\n\\nThe invite note is 200 characters. The first DM decides whether there is a\\nsecond one. Neither is a pitch.\\n\\n## Before writing, get the specifics\\n\\nAsk for, in one batched question:\\n\\n1. **Who** - name, role, company.\\n2. **The hook** - the actual reason to reach out now. A post they wrote, a\\n   thing their company shipped, a mutual connection, a talk they gave. Not\\n   \\\"they fit my ICP\\\".\\n3. **What the user wants** - a conversation, a referral, a job, a sale. Be\\n   honest internally, even if the message does not lead with it.\\n\\nIf there is no specific reason to message this person today, say so. A message\\nwith no reason is what everyone else sends, and it is why their reply rate is\\n2%.\\n\\n## The invite note (200 characters)\\n\\n```\\n{one specific reference to them} + {one line of who you are} + {no ask}\\n```\\n\\nThe note asks for nothing. It exists to make the accept obvious. Under 200\\ncharacters including spaces - count them and show the count.\\n\\n```\\nSaw your post on killing the discovery call - we did the same thing in March\\nand it worked. I run ops at a 12-person studio. Would like to follow along.\\n                                                                    [187/200]\\n```\\n\\n## The first message, after they accept\\n\\nWait a day. Then:\\n\\n- **Two to four sentences.** A screen of text is a delete.\\n- **Reference the specific thing** from the note - continuity is the whole\\n  reason the note was specific.\\n- **Give something before asking.** A number, a template, a name, an answer.\\n- **One ask, and make it small.** \\\"Worth a 15-minute call?\\\" beats \\\"let me walk\\n  you through our platform\\\".\\n- **No calendar link in message one.** It reads as a funnel, because it is.\\n\\n## Follow-ups\\n\\nTwo. That is the number.\\n\\n- **+4 days** - add something new. Never \\\"just bumping this\\\" or \\\"following up\\n  on my last message\\\". If you have nothing new, you have no follow-up.\\n- **+10 days** - the close-the-loop message. Say you will stop, and mean it.\\n  This one gets a surprising share of the total replies, because it removes\\n  the pressure.\\n\\nThen stop. A third follow-up converts nobody and costs the relationship.\\n\\n## Never\\n\\n- Never send an automated connection or message sequence. Automated outreach\\n  tools violate LinkedIn's User Agreement and get accounts restricted.\\n- Never fabricate a mutual connection, a shared school, or having read\\n  something the user has not read.\\n- Never write the message that opens \\\"I hope this message finds you well\\\".\\n- Never send more than 20 invites a day. Beyond that, LinkedIn throttles the\\n  account, and a throttled account is a dead one.\\n\\n## Output\\n\\nThe invite note with its character count, the first message, and both\\nfollow-ups with the day they go out. All humanized through `/li-human`. The\\nuser sends every one of them by hand.\\n\", \"li-reply\": \"---\\nname: li-reply\\ndescription: >-\\n  Handle the replies under the user's own LinkedIn posts - draft answers to\\n  every comment, sorted by which ones are worth answering. Use when the user\\n  pastes the comments on their post, says \\\"reply to these\\\", \\\"handle my\\n  comments\\\", \\\"someone said X on my post\\\", or is dealing with a critic or a\\n  lead in the comments.\\n---\\n\\n# li-reply\\n\\nThe reply thread under your own post is where reach is actually decided. Every\\nreply is a second engagement event on the post, and the first hour of replies\\ndoes most of the work. But the value is not equal across comments, so this\\nskill sorts before it writes.\\n\\n## Input\\n\\nThe user pastes the comments, ideally with names and roles. Screenshots are\\nfine. Do not scrape the thread with a browser tool.\\n\\n## Triage first\\n\\nSort every comment into one of five buckets and say the count out loud:\\n\\n| bucket | what it is | what it gets |\\n| --- | --- | --- |\\n| **LEAD** | someone describing the problem you solve | a real answer + a soft open door |\\n| **SUBSTANCE** | adds data, disagrees, extends | the longest reply on the thread |\\n| **PEER** | a name worth being seen next to | a reply that gives them something |\\n| **SUPPORT** | \\\"great post\\\", 🔥, a tag | a like, and a 3-8 word reply at most |\\n| **NOISE** | pitch, spam, bad faith | nothing, or one line and out |\\n\\nThen write in that order, and stop writing when the value stops.\\n\\n## How to reply\\n\\n- **Answer the actual question.** If someone asks how, tell them how, in the\\n  reply. Do not send them to a DM to hear the answer they could have had.\\n- **Use their name once**, at the start, and never with an exclamation mark.\\n- **Match their length.** A two-line comment does not get a six-line reply.\\n- **To a critic:** concede the true part first, in their words, then hold the\\n  line on the part you believe. Never delete, never get defensive, never reply\\n  twice on the same thread.\\n- **To a lead:** answer fully in public. The open door is one sentence at the\\n  end, and it is an offer of help, not a pitch. Public value is what makes the\\n  next person DM you.\\n- **To a pitch in your comments:** ignore it. Replying gives it reach.\\n\\n## Output\\n\\nOne block, grouped by bucket, each reply copy-ready and already humanized:\\n\\n```\\nREPLIES  ·  17 comments  ·  1 LEAD, 3 SUBSTANCE, 4 PEER, 8 SUPPORT, 1 NOISE\\n\\nLEAD\\n@Sarah Chen - \\\"we have the same problem with proposals\\\"\\n> The part that fixed it for us was pulling the pricing table out of the doc\\n> entirely and sending it as its own page. Cut a whole review round. Happy to\\n> send you the template if it is useful.\\n\\nSUBSTANCE\\n@Marcus Webb - disagrees on cadence\\n> Fair, and 4x a week only worked because I had 8 months of posts behind it.\\n> From a standing start I would do what you said.\\n\\nSUPPORT  (like these, reply to the first three)\\n@... \\\"This is great\\\" -> Thanks Dan.\\n...\\n\\nNOISE  (1)\\nSkipped: an agency pitch. Replying gives it reach.\\n```\\n\\nThen the gate: **nothing is posted until the user says yes.** They paste the\\nreplies themselves.\\n\", \"li-inbox\": \"---\\nname: li-inbox\\ndescription: >-\\n  Triage the LinkedIn inbox - sort connection requests and DMs into leads,\\n  recruiters, peers and spam, and draft the replies worth sending. Use when the\\n  user says \\\"my inbox is a mess\\\", \\\"triage my DMs\\\", \\\"should I reply to this\\\",\\n  pastes a batch of LinkedIn messages, or is drowning in connection requests.\\n---\\n\\n# li-inbox\\n\\nMost LinkedIn inboxes are 80% noise, and the cost of that noise is that the\\n20% goes unanswered for a week. This skill separates them, then writes only\\nwhat is worth writing.\\n\\n## Input\\n\\nThe user pastes the messages. Screenshots are fine. Do not log into their\\naccount or read their inbox with a browser tool.\\n\\n## Sort into five\\n\\n| bucket | signal | action |\\n| --- | --- | --- |\\n| **LEAD** | describes a problem the user solves, or asks about working together | reply today, full answer |\\n| **RECRUITER** | a role, a company, a salary band | reply if the role is real, one line if not |\\n| **PEER** | someone in the same field with something to say | reply this week, keep it human |\\n| **ASK** | wants advice, time, an intro, a favour | reply if it is cheap and specific, decline cleanly if not |\\n| **SPAM** | agency pitch, lead-gen sequence, crypto, \\\"quick question\\\" with no question | archive, no reply |\\n\\nPrint the counts first. Seeing \\\"3 leads, 2 recruiters, 41 spam\\\" is most of the\\nvalue.\\n\\n## Detecting a sequence\\n\\nAutomated outreach has a shape: an invite note with no specifics, a message\\nthat arrives within minutes of the accept, \\\"quick question\\\", \\\"I noticed you're\\nin {industry}\\\", a calendar link in message one, then a bump exactly four days\\nlater. When you see it, mark it SPAM and say which tell gave it away. The user\\ndoes not owe a reply to a script.\\n\\n## Replies\\n\\n- **LEAD** - answer the actual question in the message, in full, for free. If\\n  it is a fit, the offer is one sentence at the end. If it is not, say so and\\n  point them somewhere useful. Both outcomes are good.\\n- **RECRUITER** - if the role is genuinely interesting, ask the three things\\n  the message left out: comp band, level, and whether it is in-office. If it\\n  is not, one line: not looking, happy to refer, and mean the refer.\\n- **ASK** - if it costs under ten minutes and is specific, do it. If it is\\n  \\\"can I pick your brain\\\", decline in one warm sentence and give them the one\\n  answer you would have given on the call. That is the polite version and it\\n  is also the more useful one.\\n- **DECLINES** are short, warm and final. No \\\"let's revisit in Q3\\\" if there is\\n  no Q3.\\n\\n## Output\\n\\nGrouped by bucket, counts first, drafts only for the buckets that get replies,\\neach one humanized. Then the gate: the user sends them.\\n\\n```\\nINBOX  ·  52 items  ·  3 LEAD, 2 RECRUITER, 4 PEER, 2 ASK, 41 SPAM\\n\\nSPAM  (41) - archive. 38 are the same sequence: no-specifics invite,\\n\\\"quick question\\\" within 4 minutes of accept, calendar link in message one.\\n```\\n\"};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nconst HELP = \"Commands:\\n/post <idea>  draft a post from your idea\\n/post  new draft from this week's plan\\n/plan  make this week's plan now\\n/comment <paste a post>  comment options\\n/reply <paste comments on your post>  replies\\n/dm <who + why>  connection note + follow-ups\\n/inbox <paste messages>  sort + draft replies\\n/profile <paste headline + About>  profile score + rewrites\\n/people  today's people to connect with\\n/find  posts to comment on now\\n/help  this list\\n\\nOr just paste/forward any LinkedIn text and I'll work out what you need.\\nReply to a DRAFT message with your own edited text to get Approve buttons for your version.\";\nconst u = $input.first().json;\nconst one = (o) => [{ json: o }];\nfunction extractPost(t) {\n  const a = t.indexOf('\\n\\n');\n  const b = t.indexOf('\\n\\n\\u2500\\u2500\\u2500');\n  if (a < 0) return t.trim();\n  return t.slice(a + 2, b > a ? b : undefined).trim();\n}\nif (u.callback_query) {\n  const cq = u.callback_query;\n  const chatId = cq.message.chat.id;\n  if (!S.chatId || String(chatId) !== String(S.chatId)) return one({ mode: 'ignore' });\n  const action = String(cq.data || '').split(':')[0];\n  const full = cq.message.text || '';\n  const post = extractPost(full);\n  return one({\n    mode: action, chatId, messageId: cq.message.message_id, queryId: cq.id,\n    postText: post, avoid: post.split('\\n')[0],\n    text: action === 'skip' ? 'Skipped. Nothing was posted.\\n\\n' + post : full,\n  });\n}\nconst m = u.message || u.edited_message || u.channel_post;\nif (!m) return one({ mode: 'ignore' });\nconst chatId = m.chat.id;\nconst txt = String(m.text || m.caption || '').trim();\n// The first private chat that messages the bot becomes its owner.\nif (!S.chatId && m.chat.type === 'private') {\n  S.chatId = chatId;\n  if (!txt.startsWith('/start')) {\n    return one({ mode: 'direct', chatId, text: 'Connected. This chat is now the owner of the bot. Send your command again.\\n\\n' + HELP });\n  }\n}\nif (txt.startsWith('/start')) {\n  if (!S.chatId) S.chatId = chatId;\n  if (String(S.chatId) !== String(chatId)) return one({ mode: 'direct', chatId, text: 'This bot is private.' });\n  const setup = S.config ? '' : '\\n\\nFirst, fill in the setup form (link is in the README) so I know what you sell and who to target.';\n  return one({ mode: 'direct', chatId, text: 'Connected. This chat now gets your drafts, plans and prospect lists.' + setup + '\\n\\n' + HELP });\n}\nif (!S.chatId || String(chatId) !== String(S.chatId)) return one({ mode: 'ignore' });\nconst reply = m.reply_to_message;\nif (reply && /^DRAFT/.test(reply.text || '') && txt && !txt.startsWith('/')) {\n  return one({ mode: 'draft_manual', chatId, kind: 'post', needsAI: false, rawPost: txt, label: 'your edit' });\n}\nconst cmd = (txt.match(/^\\/(\\w+)/) || [])[1];\nconst body = txt.replace(/^\\/\\w+(@\\w+)?\\s*/, '').trim();\nif (cmd === 'help') return one({ mode: 'direct', chatId, text: HELP });\nif (cmd === 'plan') return one({ mode: 'plan', chatId });\nif (cmd === 'people') return one({ mode: 'people', chatId });\nif (cmd === 'find') return one({ mode: 'find', chatId });\nif (cmd === 'post' && !body) return one({ mode: 'redo', chatId });\nif (!S.config) return one({ mode: 'direct', chatId, text: 'Please fill in the setup form first, then try again.' });\nconst input = cmd ? body : txt;\nif (!input) return one({ mode: 'direct', chatId, text: 'Send the text after the command, e.g.\\n/' + cmd + ' <paste here>' });\n\nconst asText = (skill, user) => one({ mode: 'ai', chatId, kind: 'text', needsAI: true, model: MODEL, system: sys(skill, 'OUTPUT FORMAT: plain text for a Telegram message, ready to copy. No markdown symbols.'), user });\nif (cmd === 'post') {\n  return one({ mode: 'ai', chatId, kind: 'post', needsAI: true, json: true, model: MODEL, label: 'from your idea',\n    system: sys('li-post', 'HOOK FORMULAS (hooks.json):\\n' + HOOKS_TXT + '\\n\\n=== ALSO APPLY li-human ===\\n' + SKILLS['li-human'] + '\\n\\nOUTPUT FORMAT: JSON {\"hooks\":[\"hook option 1\",\"hook option 2\",\"hook option 3\"],\"hook_used\":\"#N Name\",\"post\":\"the full post, plain text, 900-1300 characters\"}'),\n    user: 'Write a LinkedIn post from this idea:\\n' + input + '\\n\\nRecent posts (do not repeat):\\n' + recentLog() });\n}\nif (cmd === 'comment') return asText('li-comment', 'Write comment options for this LinkedIn post:\\n\\n' + input);\nif (cmd === 'reply') return asText('li-reply', 'These are comments under my own LinkedIn post. Triage and draft replies:\\n\\n' + input);\nif (cmd === 'dm') return asText('li-dm', 'Write the connection note (under 200 characters, show the count), first message and two follow-ups for:\\n\\n' + input + '\\n\\nIf the reason to reach out is missing, say what you need instead of inventing one.');\nif (cmd === 'inbox') return asText('li-inbox', 'Triage these LinkedIn messages and draft the replies worth sending:\\n\\n' + input);\nif (cmd === 'profile') return one({ mode: 'ai', chatId, kind: 'text', needsAI: true, model: MODEL,\n  system: sys('li-profile', 'RUBRIC (rubric.json):\\n' + RUBRIC_TXT + '\\n\\nOUTPUT FORMAT: plain text for Telegram. Score table as simple lines, then copy-ready rewrites in fix-first order. No markdown.'),\n  user: 'Score and rewrite this LinkedIn profile:\\n\\n' + input });\nreturn one({ mode: 'ai', chatId, kind: 'text', needsAI: true, model: MODEL,\n  system: [RUNTIME_NOTE, 'You are a LinkedIn assistant. Decide which ONE of these skills fits the pasted text and follow it.', '=== li-comment ===\\n' + SKILLS['li-comment'], '=== li-reply ===\\n' + SKILLS['li-reply'], '=== li-inbox ===\\n' + SKILLS['li-inbox'], '=== li-dm ===\\n' + SKILLS['li-dm'], profileBlock(), HARD_RULES, 'OUTPUT FORMAT: start with one line saying which skill you used, then the copy-ready text. Plain text, no markdown.'].join('\\n\\n'),\n  user: input });\n"
+   },
+   "id": "6abde4cb-fc86-482a-9337-917c32444682",
+   "name": "Route",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -980,
+    -300
+   ]
+  },
+  {
+   "parameters": {
+    "rules": {
+     "values": [
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "ac00f25c-2303-4d83-a301-869dd195c223",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "direct",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "direct"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "893fcf15-d13f-4d19-8259-2a8c0e33e43a",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "ai",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "ai"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "1a30a9a1-e1ac-49e1-b1f8-e64371e06348",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "post",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "post"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "1b73e2b3-1c16-498a-b365-88923554672b",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "redo",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "redo"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "9fe445a1-9901-4e5f-ba59-b4cbc9c08982",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "skip",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "skip"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "b1da2917-5f57-47e4-8624-22caf4c1697b",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "draft_manual",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "draft_manual"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "c80f9f76-de27-47f1-9c8a-425726fbdb7f",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "plan",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "plan"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "d8c96a65-e01e-46cc-9cd3-caefff9d1881",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "people",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "people"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "a99c9259-a701-4306-9dde-d5a3ff6c7bf1",
+          "leftValue": "={{ $json.mode }}",
+          "rightValue": "find",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "find"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "a427bccc-35fa-42a6-8d54-246d88e2225a",
+   "name": "Mode",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    -760,
+    -300
+   ]
+  },
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 9 * * 1"
+      }
+     ]
+    }
+   },
+   "id": "d6331f0a-34da-4690-96c1-d2610e0fd0ab",
+   "name": "Weekly Plan (Mon 9am)",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -1200,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 16 * * *"
+      }
+     ]
+    }
+   },
+   "id": "e169e0c8-6bd8-4b55-aacd-0dc18ee7e92e",
+   "name": "Daily Draft (4pm)",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -1200,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 10 1 * *"
+      }
+     ]
+    }
+   },
+   "id": "603afb5f-12b2-43bc-83f4-06d5a165e309",
+   "name": "Monthly Profile (1st)",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -1200,
+    400
+   ]
+  },
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 10 * * *"
+      }
+     ]
+    }
+   },
+   "id": "18ee271c-4549-4b62-9705-a9053a3acc17",
+   "name": "Prospects (10am)",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -1200,
+    600
+   ]
+  },
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 10,13,16,19 * * *"
+      }
+     ]
+    }
+   },
+   "id": "6d90e682-a367-47e5-808c-b50e4142b8e0",
+   "name": "Comment Finder",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -1200,
+    800
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "const HOOKS_TXT = \"{\\\"version\\\":\\\"1.0\\\",\\\"note\\\":\\\"21 hook formulas. Line 1 of a LinkedIn post is the whole game - the feed truncates at roughly 210 characters on desktop and 140 on mobile before 'see more', so the hook has to survive alone. Every formula here has a template, a filled example, what it is for, and the way it usually gets ruined.\\\",\\\"rules\\\":[\\\"One idea per hook. If it needs a comma splice, it needs two posts.\\\",\\\"Line 2 is not a hook, it is the payoff of line 1. Never waste it on setup.\\\",\\\"No question marks in line 1 unless the question is specific enough that only you could ask it.\\\",\\\"Numbers beat adjectives. '$4,200' beats 'a lot of money' every time.\\\",\\\"If the hook works with any other person's name on it, it is not your hook.\\\"],\\\"hooks\\\":[{\\\"id\\\":1,\\\"name\\\":\\\"Contrarian Take\\\",\\\"template\\\":\\\"Everyone says {common advice}. After {specific experience}, I think that is wrong.\\\",\\\"example\\\":\\\"Everyone says post daily. I posted 4x a week for a year and beat every daily poster in my niche.\\\",\\\"best_for\\\":\\\"Establishing a point of view. Highest comment rate of any formula.\\\",\\\"trap\\\":\\\"Being contrarian about something nobody believes. The belief has to be genuinely common.\\\"},{\\\"id\\\":2,\\\"name\\\":\\\"Number Reveal\\\",\\\"template\\\":\\\"I {did thing} for {N} {days/weeks}. Here is what actually happened.\\\",\\\"example\\\":\\\"I sent 400 cold DMs in 30 days. 11 replied. 2 became clients.\\\",\\\"best_for\\\":\\\"Experiments, challenges, anything with a countable result.\\\",\\\"trap\\\":\\\"Burying the number. Put it in line 1 or the formula does nothing.\\\"},{\\\"id\\\":3,\\\"name\\\":\\\"Mistake Confession\\\",\\\"template\\\":\\\"{Specific cost} is what {one mistake} cost me.\\\",\\\"example\\\":\\\"$18,000 is what not having a contract cost me last March.\\\",\\\"best_for\\\":\\\"Trust. People forward the posts where you look bad.\\\",\\\"trap\\\":\\\"A fake-humble mistake. 'I care too much' reads as a brag and kills the post.\\\"},{\\\"id\\\":4,\\\"name\\\":\\\"Before / After\\\",\\\"template\\\":\\\"{Time ago} I was {low state}. Today I {high state}. The difference was {one thing}.\\\",\\\"example\\\":\\\"18 months ago I was writing proposals at 2am. Today I send them in 6 minutes. One template did it.\\\",\\\"best_for\\\":\\\"Proof you have travelled the distance your reader wants to travel.\\\",\\\"trap\\\":\\\"Three-part transformations. Name one lever or the reader stops believing you.\\\"},{\\\"id\\\":5,\\\"name\\\":\\\"The List Promise\\\",\\\"template\\\":\\\"{N} things I wish someone had told me before {milestone}.\\\",\\\"example\\\":\\\"7 things I wish someone had told me before I hired my first employee.\\\",\\\"best_for\\\":\\\"Saves. Highest save rate of the 21, which LinkedIn weights heavily.\\\",\\\"trap\\\":\\\"N above 10. The reader does not believe you have 15 good ones, and you do not.\\\"},{\\\"id\\\":6,\\\"name\\\":\\\"Insider Secret\\\",\\\"template\\\":\\\"After {N} years {doing thing}, here is the part nobody puts in the {job posting/course/pitch}.\\\",\\\"example\\\":\\\"After 9 years in agency sales, here is the part nobody puts in the job posting.\\\",\\\"best_for\\\":\\\"Credentialed takes. Works only if the years are real.\\\",\\\"trap\\\":\\\"Promising a secret and delivering common knowledge. The comments will say so.\\\"},{\\\"id\\\":7,\\\"name\\\":\\\"The Callout\\\",\\\"template\\\":\\\"If you are still {doing outdated thing}, stop.\\\",\\\"example\\\":\\\"If you are still writing your LinkedIn posts in the LinkedIn composer, stop.\\\",\\\"best_for\\\":\\\"Short posts with one instruction. Fastest to write of the 21.\\\",\\\"trap\\\":\\\"Calling out something nobody does. Or worse, calling out your own audience with contempt.\\\"},{\\\"id\\\":8,\\\"name\\\":\\\"Question Trap\\\",\\\"template\\\":\\\"{Specific scenario with a real cost}. What do you do?\\\",\\\"example\\\":\\\"Your best client asks for a 40% discount and hints they will leave without it. What do you do?\\\",\\\"best_for\\\":\\\"Comment volume. People answer scenarios, they ignore 'thoughts?'.\\\",\\\"trap\\\":\\\"A question with an obvious right answer. There has to be a real fork.\\\"},{\\\"id\\\":9,\\\"name\\\":\\\"Story Cold Open\\\",\\\"template\\\":\\\"\\\\\\\"{Line of dialogue}\\\\\\\"\\\\\\\\n\\\\\\\\n{Who said it, when, and why it mattered}.\\\",\\\"example\\\":\\\"\\\\\\\"We are going with someone cheaper.\\\\\\\"\\\\\\\\n\\\\\\\\nThat email arrived 40 minutes after I sent my best proposal of the year.\\\",\\\"best_for\\\":\\\"Long-form storytelling posts. Highest dwell time.\\\",\\\"trap\\\":\\\"Dialogue nobody would actually say. Use the real line, including the ugly parts.\\\"},{\\\"id\\\":10,\\\"name\\\":\\\"The Receipt\\\",\\\"template\\\":\\\"{Screenshot or hard number}. {One sentence of context}.\\\",\\\"example\\\":\\\"3 clients, 11 days, zero calls booked. Here is the exact sequence that did it.\\\",\\\"best_for\\\":\\\"Anything you can prove. Pair with an image and reach roughly doubles.\\\",\\\"trap\\\":\\\"A receipt with no story attached. The number opens the door, the story is the room.\\\"},{\\\"id\\\":11,\\\"name\\\":\\\"Myth Bust\\\",\\\"template\\\":\\\"{Popular explanation} is not why {bad outcome} is happening to you.\\\",\\\"example\\\":\\\"The algorithm is not why your posts are dying.\\\",\\\"best_for\\\":\\\"Reframing. Sets you up to deliver the real cause in line 3.\\\",\\\"trap\\\":\\\"Busting the myth and never naming the replacement. Always name it.\\\"},{\\\"id\\\":12,\\\"name\\\":\\\"The Comparison\\\",\\\"template\\\":\\\"{Expensive option} vs {cheap option}. {Surprising verdict}.\\\",\\\"example\\\":\\\"A $12,000 brand agency vs a $20 tool and a weekend. The weekend won.\\\",\\\"best_for\\\":\\\"Tool and process posts. Very high share rate.\\\",\\\"trap\\\":\\\"An unfair comparison. Concede what the expensive option genuinely does better.\\\"},{\\\"id\\\":13,\\\"name\\\":\\\"Permission Slip\\\",\\\"template\\\":\\\"You are allowed to {thing the reader feels guilty about}.\\\",\\\"example\\\":\\\"You are allowed to turn down work that pays well and makes you miserable.\\\",\\\"best_for\\\":\\\"Reach beyond your niche. These travel further than tactical posts.\\\",\\\"trap\\\":\\\"Generic self-care. It has to be specific to the working life of your reader.\\\"},{\\\"id\\\":14,\\\"name\\\":\\\"Pattern Interrupt\\\",\\\"template\\\":\\\"{One word or three-word line, full stop.}\\\",\\\"example\\\":\\\"I got fired.\\\",\\\"best_for\\\":\\\"Stopping the scroll cold. Whitespace does the work.\\\",\\\"trap\\\":\\\"Overuse. Once a month. Every post starting this way reads as a tic.\\\"},{\\\"id\\\":15,\\\"name\\\":\\\"The Warning\\\",\\\"template\\\":\\\"{Common practice} is quietly costing you {specific thing they care about}.\\\",\\\"example\\\":\\\"Your 'quick call to align' is quietly costing you six hours a week.\\\",\\\"best_for\\\":\\\"Problem-aware audiences who have not connected cause to cost.\\\",\\\"trap\\\":\\\"Fear with no exit. Give the fix in the same post or you have just made someone anxious.\\\"},{\\\"id\\\":16,\\\"name\\\":\\\"Good vs Great\\\",\\\"template\\\":\\\"Good {role} {do X}. Great {role} {do Y}.\\\",\\\"example\\\":\\\"Good salespeople answer the question. Great salespeople ask why it was asked.\\\",\\\"best_for\\\":\\\"Quotable one-liners. Screenshot bait.\\\",\\\"trap\\\":\\\"A distinction that is really just 'try harder'. Y has to be a different action, not more effort.\\\"},{\\\"id\\\":17,\\\"name\\\":\\\"Time Anchor\\\",\\\"template\\\":\\\"{Task} used to take me {long time}. It now takes {short time}.\\\",\\\"example\\\":\\\"Writing a week of posts used to take me 5 hours. It now takes 20 minutes.\\\",\\\"best_for\\\":\\\"Tool, system and automation posts. The strongest hook shape for a how-to.\\\",\\\"trap\\\":\\\"An unbelievable ratio. 5 hours to 20 minutes lands. 5 hours to 8 seconds does not.\\\"},{\\\"id\\\":18,\\\"name\\\":\\\"The Unpopular Rule\\\",\\\"template\\\":\\\"I do not {widely accepted practice}. Ever. Here is why.\\\",\\\"example\\\":\\\"I do not take discovery calls. Ever.\\\",\\\"best_for\\\":\\\"Positioning. Attracts the right clients by repelling the wrong ones.\\\",\\\"trap\\\":\\\"A rule you break constantly. Someone in the comments will know.\\\"},{\\\"id\\\":19,\\\"name\\\":\\\"Curiosity Gap\\\",\\\"template\\\":\\\"The {superlative} {thing} I ever {verb} {broke the obvious rule}.\\\",\\\"example\\\":\\\"The best hire I ever made failed the interview.\\\",\\\"best_for\\\":\\\"Openers that force the 'see more' tap.\\\",\\\"trap\\\":\\\"A gap you never close. Pay it off by line 4 or you have written clickbait.\\\"},{\\\"id\\\":20,\\\"name\\\":\\\"The Walk-Away\\\",\\\"template\\\":\\\"I {fired/quit/deleted/cancelled} {valuable thing}. {Result}.\\\",\\\"example\\\":\\\"I fired my highest-paying client in January. Revenue is up 30%.\\\",\\\"best_for\\\":\\\"Values posts with a business result attached. Very high engagement.\\\",\\\"trap\\\":\\\"Walking away with no cost. Name what it actually cost you or it reads as theatre.\\\"},{\\\"id\\\":21,\\\"name\\\":\\\"The Direct Value\\\",\\\"template\\\":\\\"Here is the exact {artifact} I used to {specific outcome}. Steal it.\\\",\\\"example\\\":\\\"Here is the exact 4-line email I used to reopen 3 dead deals. Steal it.\\\",\\\"best_for\\\":\\\"Lead magnets and comment-for-link posts. Highest conversion of the 21.\\\",\\\"trap\\\":\\\"Making them ask for something you could have just posted. Give the artifact away in the post.\\\"}]}\";\n\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {\"li-plan\": \"---\\nname: li-plan\\ndescription: >-\\n  Build the week on LinkedIn - what to post, when to post it, and who to engage\\n  with. Use when the user says \\\"plan my week\\\", \\\"what should I post\\\", \\\"content\\n  calendar\\\", \\\"I have nothing to post about\\\", or wants a posting schedule and an\\n  engagement list.\\n---\\n\\n# li-plan\\n\\nThe control room. Everything else in this pack executes; this decides what\\ngets executed. Run it once a week, on the same day.\\n\\n## Input\\n\\nIf `~/.claude/linkedin/voice.md` and `log.md` exist, read them - the plan\\nshould not repeat a theme from the last fortnight. If they do not exist, ask\\nfor four things and write them down:\\n\\n1. What the user sells, and to whom.\\n2. The three or four themes they want to be known for.\\n3. What actually happened this week - a client call, a number, a mistake, a\\n   thing they built, an argument they had. This is where posts come from.\\n4. Ten to twenty people or companies worth being visible to.\\n\\n## What to post\\n\\nFour posts a week beats seven. Consistency is a floor, not a target, and the\\nfifth post of a week is almost always the weak one that drags the average.\\n\\nMix across the week, never two of the same type back to back:\\n\\n| type | share | job |\\n| --- | --- | --- |\\n| **Proof** | 1 per week | something that happened, with a number |\\n| **Opinion** | 1 per week | a position that could lose you followers |\\n| **Teach** | 1 per week | one thing the reader can do today |\\n| **Story** | 1 per fortnight | a scene with dialogue and a cost |\\n| **Offer** | 1 per fortnight | what you sell, said plainly, no apology |\\n\\nFor each slot give: the theme, the specific angle drawn from what actually\\nhappened this week, and the hook formula number from `li-post/hooks.json` that\\nfits it. Not a topic - an angle. \\\"AI\\\" is not a plan. \\\"The proposal we lost\\nbecause our AI draft had an em dash in it\\\" is a post.\\n\\n## When to post\\n\\nPost when the user's audience is at a desk. For a B2B audience in one\\ntimezone, Tuesday to Thursday, 7:30-9:30am local, is the working default, with\\nMonday afternoon and Friday morning as the second tier. Weekends are for\\npersonal-story posts or nothing.\\n\\nBut state this plainly: **the day and hour matter far less than whether the\\nfirst line is good.** If the user is optimising posting times before their\\nhooks work, they are polishing the wrong thing, and you should say so.\\n\\nAnchor the times to their audience's timezone, not the user's, if those\\ndiffer.\\n\\n## Who to engage with\\n\\nBuild a list of 10, split three ways:\\n\\n- **5 reach** - people with an audience the user wants, whose posts they can\\n  genuinely add to. Comment before they have 20 comments or nobody sees it.\\n- **3 peers** - same level, same field. This is the group that reciprocates.\\n- **2 buyers** - people who could actually buy. Comment on their posts for\\n  weeks before any DM, and never pitch in a comment.\\n\\n20 minutes a day, before posting, not after. Comments on other people's posts\\nare what makes the user's own post land.\\n\\n## Output\\n\\n```\\nWEEK OF SEP 8\\n\\nMON  engage only  (20 min, list below)\\nTUE  8:15am  PROOF    #17 Time Anchor   - the 5hr -> 20min proposal rebuild\\nWED  engage only\\nTHU  8:00am  OPINION  #1  Contrarian    - why we killed the discovery call\\nFRI  8:30am  TEACH    #21 Direct Value  - the 4-line reopen email, given away\\nSAT  -\\nSUN  4:00pm  STORY    #9  Cold Open     - the \\\"going with someone cheaper\\\" email\\n\\nENGAGE  (5 reach / 3 peers / 2 buyers)\\n  ...\\n\\nSay \\\"write Tuesday\\\" and I will draft it.\\n```\\n\\nWrite the plan to `~/.claude/linkedin/plan.md` so the other skills can read it.\\nNothing is scheduled or posted anywhere - this is a plan, and the user runs it.\\n\"};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nif (!S.chatId || !S.config) return [];\nconst now = DateTime.now().setZone(TZ);\nlet repos = [];\ntry {\n  repos = await this.helpers.httpRequest({ url: 'https://api.github.com/users/' + encodeURIComponent(CFG.github) + '/repos?sort=updated&per_page=50', headers: { 'User-Agent': 'flowzen-linkedin-agent' }, json: true });\n} catch (e) {}\nconst avoidTxt = String(CFG.avoid || '').toLowerCase();\nconst list = (Array.isArray(repos) ? repos : []).filter(r => !r.fork && !avoidTxt.includes(String(r.name).toLowerCase())).map(r => '- ' + r.name + ': ' + (r.description || '(no description)')).join('\\n') || '(no repos found)';\nconst dates = [];\nfor (let i = 0; i < 7; i++) { const d = now.plus({ days: i }); dates.push(d.toISODate() + ' ' + d.toFormat('ccc')); }\nreturn [{ json: { kind: 'plan', chatId: S.chatId, needsAI: true, json: true, model: MODEL,\n  system: sys('li-plan', 'HOOK FORMULAS (hooks.json):\\n' + HOOKS_TXT + '\\n\\nOUTPUT FORMAT: JSON {\"summary\":\"2-3 lines on the week\",\"days\":[{\"date\":\"YYYY-MM-DD\",\"day\":\"Mon\",\"post\":true,\"type\":\"PROOF|OPINION|TEACH|STORY|OFFER\",\"hook\":\"#N Name\",\"repo\":\"exact repo name from the list, or empty\",\"angle\":\"one specific angle, not a topic\"}],\"engage\":\"one paragraph: what kind of people to engage with this week and how\"}'),\n  user: 'Plan the next 7 days: ' + dates.join(', ') + '.\\nPost on ' + (CFG.postsPerWeek || 5) + ' of these days (post:false on the others). Use the timezone ' + TZ + '.\\nThe user\\'s goal: win clients for their services. Each post should make an ideal client think \"I want that built for me\".\\nBuild posts from these GitHub projects (pick the ones a business owner would pay for; skip personal experiments) and from general AI-automation topics:\\n' + list + '\\n\\nAlready posted recently (do not repeat these angles):\\n' + recentLog() } }];\n"
+   },
+   "id": "68ee1a46-d225-4487-8256-56b13fdd4512",
+   "name": "Prep Plan",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -760,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "const HOOKS_TXT = \"{\\\"version\\\":\\\"1.0\\\",\\\"note\\\":\\\"21 hook formulas. Line 1 of a LinkedIn post is the whole game - the feed truncates at roughly 210 characters on desktop and 140 on mobile before 'see more', so the hook has to survive alone. Every formula here has a template, a filled example, what it is for, and the way it usually gets ruined.\\\",\\\"rules\\\":[\\\"One idea per hook. If it needs a comma splice, it needs two posts.\\\",\\\"Line 2 is not a hook, it is the payoff of line 1. Never waste it on setup.\\\",\\\"No question marks in line 1 unless the question is specific enough that only you could ask it.\\\",\\\"Numbers beat adjectives. '$4,200' beats 'a lot of money' every time.\\\",\\\"If the hook works with any other person's name on it, it is not your hook.\\\"],\\\"hooks\\\":[{\\\"id\\\":1,\\\"name\\\":\\\"Contrarian Take\\\",\\\"template\\\":\\\"Everyone says {common advice}. After {specific experience}, I think that is wrong.\\\",\\\"example\\\":\\\"Everyone says post daily. I posted 4x a week for a year and beat every daily poster in my niche.\\\",\\\"best_for\\\":\\\"Establishing a point of view. Highest comment rate of any formula.\\\",\\\"trap\\\":\\\"Being contrarian about something nobody believes. The belief has to be genuinely common.\\\"},{\\\"id\\\":2,\\\"name\\\":\\\"Number Reveal\\\",\\\"template\\\":\\\"I {did thing} for {N} {days/weeks}. Here is what actually happened.\\\",\\\"example\\\":\\\"I sent 400 cold DMs in 30 days. 11 replied. 2 became clients.\\\",\\\"best_for\\\":\\\"Experiments, challenges, anything with a countable result.\\\",\\\"trap\\\":\\\"Burying the number. Put it in line 1 or the formula does nothing.\\\"},{\\\"id\\\":3,\\\"name\\\":\\\"Mistake Confession\\\",\\\"template\\\":\\\"{Specific cost} is what {one mistake} cost me.\\\",\\\"example\\\":\\\"$18,000 is what not having a contract cost me last March.\\\",\\\"best_for\\\":\\\"Trust. People forward the posts where you look bad.\\\",\\\"trap\\\":\\\"A fake-humble mistake. 'I care too much' reads as a brag and kills the post.\\\"},{\\\"id\\\":4,\\\"name\\\":\\\"Before / After\\\",\\\"template\\\":\\\"{Time ago} I was {low state}. Today I {high state}. The difference was {one thing}.\\\",\\\"example\\\":\\\"18 months ago I was writing proposals at 2am. Today I send them in 6 minutes. One template did it.\\\",\\\"best_for\\\":\\\"Proof you have travelled the distance your reader wants to travel.\\\",\\\"trap\\\":\\\"Three-part transformations. Name one lever or the reader stops believing you.\\\"},{\\\"id\\\":5,\\\"name\\\":\\\"The List Promise\\\",\\\"template\\\":\\\"{N} things I wish someone had told me before {milestone}.\\\",\\\"example\\\":\\\"7 things I wish someone had told me before I hired my first employee.\\\",\\\"best_for\\\":\\\"Saves. Highest save rate of the 21, which LinkedIn weights heavily.\\\",\\\"trap\\\":\\\"N above 10. The reader does not believe you have 15 good ones, and you do not.\\\"},{\\\"id\\\":6,\\\"name\\\":\\\"Insider Secret\\\",\\\"template\\\":\\\"After {N} years {doing thing}, here is the part nobody puts in the {job posting/course/pitch}.\\\",\\\"example\\\":\\\"After 9 years in agency sales, here is the part nobody puts in the job posting.\\\",\\\"best_for\\\":\\\"Credentialed takes. Works only if the years are real.\\\",\\\"trap\\\":\\\"Promising a secret and delivering common knowledge. The comments will say so.\\\"},{\\\"id\\\":7,\\\"name\\\":\\\"The Callout\\\",\\\"template\\\":\\\"If you are still {doing outdated thing}, stop.\\\",\\\"example\\\":\\\"If you are still writing your LinkedIn posts in the LinkedIn composer, stop.\\\",\\\"best_for\\\":\\\"Short posts with one instruction. Fastest to write of the 21.\\\",\\\"trap\\\":\\\"Calling out something nobody does. Or worse, calling out your own audience with contempt.\\\"},{\\\"id\\\":8,\\\"name\\\":\\\"Question Trap\\\",\\\"template\\\":\\\"{Specific scenario with a real cost}. What do you do?\\\",\\\"example\\\":\\\"Your best client asks for a 40% discount and hints they will leave without it. What do you do?\\\",\\\"best_for\\\":\\\"Comment volume. People answer scenarios, they ignore 'thoughts?'.\\\",\\\"trap\\\":\\\"A question with an obvious right answer. There has to be a real fork.\\\"},{\\\"id\\\":9,\\\"name\\\":\\\"Story Cold Open\\\",\\\"template\\\":\\\"\\\\\\\"{Line of dialogue}\\\\\\\"\\\\\\\\n\\\\\\\\n{Who said it, when, and why it mattered}.\\\",\\\"example\\\":\\\"\\\\\\\"We are going with someone cheaper.\\\\\\\"\\\\\\\\n\\\\\\\\nThat email arrived 40 minutes after I sent my best proposal of the year.\\\",\\\"best_for\\\":\\\"Long-form storytelling posts. Highest dwell time.\\\",\\\"trap\\\":\\\"Dialogue nobody would actually say. Use the real line, including the ugly parts.\\\"},{\\\"id\\\":10,\\\"name\\\":\\\"The Receipt\\\",\\\"template\\\":\\\"{Screenshot or hard number}. {One sentence of context}.\\\",\\\"example\\\":\\\"3 clients, 11 days, zero calls booked. Here is the exact sequence that did it.\\\",\\\"best_for\\\":\\\"Anything you can prove. Pair with an image and reach roughly doubles.\\\",\\\"trap\\\":\\\"A receipt with no story attached. The number opens the door, the story is the room.\\\"},{\\\"id\\\":11,\\\"name\\\":\\\"Myth Bust\\\",\\\"template\\\":\\\"{Popular explanation} is not why {bad outcome} is happening to you.\\\",\\\"example\\\":\\\"The algorithm is not why your posts are dying.\\\",\\\"best_for\\\":\\\"Reframing. Sets you up to deliver the real cause in line 3.\\\",\\\"trap\\\":\\\"Busting the myth and never naming the replacement. Always name it.\\\"},{\\\"id\\\":12,\\\"name\\\":\\\"The Comparison\\\",\\\"template\\\":\\\"{Expensive option} vs {cheap option}. {Surprising verdict}.\\\",\\\"example\\\":\\\"A $12,000 brand agency vs a $20 tool and a weekend. The weekend won.\\\",\\\"best_for\\\":\\\"Tool and process posts. Very high share rate.\\\",\\\"trap\\\":\\\"An unfair comparison. Concede what the expensive option genuinely does better.\\\"},{\\\"id\\\":13,\\\"name\\\":\\\"Permission Slip\\\",\\\"template\\\":\\\"You are allowed to {thing the reader feels guilty about}.\\\",\\\"example\\\":\\\"You are allowed to turn down work that pays well and makes you miserable.\\\",\\\"best_for\\\":\\\"Reach beyond your niche. These travel further than tactical posts.\\\",\\\"trap\\\":\\\"Generic self-care. It has to be specific to the working life of your reader.\\\"},{\\\"id\\\":14,\\\"name\\\":\\\"Pattern Interrupt\\\",\\\"template\\\":\\\"{One word or three-word line, full stop.}\\\",\\\"example\\\":\\\"I got fired.\\\",\\\"best_for\\\":\\\"Stopping the scroll cold. Whitespace does the work.\\\",\\\"trap\\\":\\\"Overuse. Once a month. Every post starting this way reads as a tic.\\\"},{\\\"id\\\":15,\\\"name\\\":\\\"The Warning\\\",\\\"template\\\":\\\"{Common practice} is quietly costing you {specific thing they care about}.\\\",\\\"example\\\":\\\"Your 'quick call to align' is quietly costing you six hours a week.\\\",\\\"best_for\\\":\\\"Problem-aware audiences who have not connected cause to cost.\\\",\\\"trap\\\":\\\"Fear with no exit. Give the fix in the same post or you have just made someone anxious.\\\"},{\\\"id\\\":16,\\\"name\\\":\\\"Good vs Great\\\",\\\"template\\\":\\\"Good {role} {do X}. Great {role} {do Y}.\\\",\\\"example\\\":\\\"Good salespeople answer the question. Great salespeople ask why it was asked.\\\",\\\"best_for\\\":\\\"Quotable one-liners. Screenshot bait.\\\",\\\"trap\\\":\\\"A distinction that is really just 'try harder'. Y has to be a different action, not more effort.\\\"},{\\\"id\\\":17,\\\"name\\\":\\\"Time Anchor\\\",\\\"template\\\":\\\"{Task} used to take me {long time}. It now takes {short time}.\\\",\\\"example\\\":\\\"Writing a week of posts used to take me 5 hours. It now takes 20 minutes.\\\",\\\"best_for\\\":\\\"Tool, system and automation posts. The strongest hook shape for a how-to.\\\",\\\"trap\\\":\\\"An unbelievable ratio. 5 hours to 20 minutes lands. 5 hours to 8 seconds does not.\\\"},{\\\"id\\\":18,\\\"name\\\":\\\"The Unpopular Rule\\\",\\\"template\\\":\\\"I do not {widely accepted practice}. Ever. Here is why.\\\",\\\"example\\\":\\\"I do not take discovery calls. Ever.\\\",\\\"best_for\\\":\\\"Positioning. Attracts the right clients by repelling the wrong ones.\\\",\\\"trap\\\":\\\"A rule you break constantly. Someone in the comments will know.\\\"},{\\\"id\\\":19,\\\"name\\\":\\\"Curiosity Gap\\\",\\\"template\\\":\\\"The {superlative} {thing} I ever {verb} {broke the obvious rule}.\\\",\\\"example\\\":\\\"The best hire I ever made failed the interview.\\\",\\\"best_for\\\":\\\"Openers that force the 'see more' tap.\\\",\\\"trap\\\":\\\"A gap you never close. Pay it off by line 4 or you have written clickbait.\\\"},{\\\"id\\\":20,\\\"name\\\":\\\"The Walk-Away\\\",\\\"template\\\":\\\"I {fired/quit/deleted/cancelled} {valuable thing}. {Result}.\\\",\\\"example\\\":\\\"I fired my highest-paying client in January. Revenue is up 30%.\\\",\\\"best_for\\\":\\\"Values posts with a business result attached. Very high engagement.\\\",\\\"trap\\\":\\\"Walking away with no cost. Name what it actually cost you or it reads as theatre.\\\"},{\\\"id\\\":21,\\\"name\\\":\\\"The Direct Value\\\",\\\"template\\\":\\\"Here is the exact {artifact} I used to {specific outcome}. Steal it.\\\",\\\"example\\\":\\\"Here is the exact 4-line email I used to reopen 3 dead deals. Steal it.\\\",\\\"best_for\\\":\\\"Lead magnets and comment-for-link posts. Highest conversion of the 21.\\\",\\\"trap\\\":\\\"Making them ask for something you could have just posted. Give the artifact away in the post.\\\"}]}\";\n\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {\"li-post\": \"---\\nname: li-post\\ndescription: >-\\n  Write a LinkedIn post from a raw idea using 21 proven hook formulas, in the\\n  user's own voice, humanized so it does not read as AI. Use whenever the user\\n  wants a LinkedIn post, a hook, a draft for the feed, \\\"post about X\\\", \\\"turn\\n  this into a LinkedIn post\\\", or asks for hook options. Produces three hook\\n  options, one full draft, and a copy-ready block that is never published\\n  without an explicit yes.\\n---\\n\\n# li-post\\n\\nTurns one raw idea into a LinkedIn post that sounds like the person who\\nposted it.\\n\\n## Before you write\\n\\n1. Read `~/.claude/linkedin/voice.md` if it exists. That file is the user's\\n   voice profile: how they talk, what they never say, who they are talking to.\\n   If it does not exist, ask for **three of their own past posts**, infer the\\n   voice from those, and write the file. Do not skip this and do not invent a\\n   voice. A post in the wrong voice is worse than no post.\\n2. Read `hooks.json` in this folder. All 21 formulas, with templates, filled\\n   examples, what each is for, and how each one usually gets ruined.\\n3. If the idea is thin - \\\"post about AI\\\" - do not pad it. Ask one batched\\n   question: what happened, to whom, and what did it cost or return. A post\\n   needs one specific true thing. Get it before writing.\\n\\n## The shape\\n\\nLinkedIn rewards dwell time, saves and comments, in that order. So:\\n\\n```\\nLine 1     the hook. Alone. It has to survive truncation at ~140 chars mobile.\\nLine 2     the payoff of line 1, not setup for line 3.\\nBody       short paragraphs, 1-3 lines each, blank line between every one.\\n           No wall. The white space is the format.\\nThe turn   one line that reframes what came before.\\nClose      one specific question, or one instruction. Never both.\\n```\\n\\nLength: 900-1,300 characters is the working range for a text post. Under 400\\nreads as a thought, not a post. Over 2,000 needs to earn every line, and the\\n\\\"see more\\\" tap has to be paid for by line 2.\\n\\n## The loop\\n\\n**1. Pick three hooks, not one.** Run the idea through `hooks.json` and choose\\nthe three formulas that genuinely fit it. Different formulas, not three\\nvariations of one. Show them as three numbered lines and say which you would\\nship and why, in one sentence.\\n\\n**2. Draft the full post** on the strongest hook.\\n\\n**3. Humanize it.** Run the draft through `/li-human` before showing it. Every\\npost from this skill ships humanized. That is not an optional extra step, it\\nis the reason the draft is worth reading.\\n\\n**4. Print the block.** Copy-ready, in a fenced block, exactly as it should be\\npasted. Then, underneath:\\n\\n```\\nPOST READY\\nhook:      #17 Time Anchor\\nlength:    1,140 characters\\nhumanizer: 6 artefacts stripped, human score 84 PASS\\npost at:   Tuesday 8:15am ET (from your plan)\\n\\nReply \\\"yes\\\" to log it, or tell me what to change.\\n```\\n\\n**5. Never publish.** This skill produces text. The user posts it. On \\\"yes\\\",\\nappend the post to `~/.claude/linkedin/log.md` with the date, the hook used\\nand the first line, so `/li-audit` has a history to work from later.\\n\\n## Rules that make the difference\\n\\n- **One idea per post.** If the draft has two, you have two posts. Say so.\\n- **Numbers over adjectives.** \\\"$4,200\\\" beats \\\"a lot\\\". If the user has not\\n  given you a number, ask for one rather than writing around the hole.\\n- **No engagement bait.** \\\"Thoughts?\\\" and \\\"Agree?\\\" are dead. The closing\\n  question has to be one only this post could ask.\\n- **Three hashtags maximum**, at the bottom, and only if they are real\\n  categories someone follows.\\n- **No links in the post body.** LinkedIn suppresses posts with outbound\\n  links. Put the link in the first comment and say so in the receipt.\\n- **Never fabricate.** No invented metrics, clients, revenue figures or\\n  outcomes under the user's name, even as a placeholder. If a number is\\n  needed and unknown, leave `{{your number}}` in the draft and flag it.\\n\\n## Example\\n\\n```\\n/li-post we built an internal tool that cut proposal time from 5 hours to 20 min\\n```\\n\\n```\\nHOOKS\\n1. #17 Time Anchor    Writing a proposal used to take me 5 hours. It now takes 20 minutes.\\n2. #12 Comparison     A $12,000 proposal writer vs a weekend and a template. The weekend won.\\n3. #3  Mistake        For two years I charged clients for hours I was wasting on formatting.\\n\\nShipping #17: the ratio is believable and the number is yours.\\n```\\n\", \"li-human\": \"---\\nname: li-human\\ndescription: >-\\n  Strip the machine fingerprint out of any draft - em dashes, AI slop words,\\n  invisible watermark characters - and score it against a five-check detection\\n  panel before it goes out. Use whenever text needs to sound human, when the\\n  user says humanize, \\\"does this sound like AI\\\", \\\"remove the em dashes\\\", \\\"de-slop\\n  this\\\", \\\"will this get flagged\\\", or before any LinkedIn post, comment, reply\\n  or DM is shown to the user.\\n---\\n\\n# li-human\\n\\nTwo tools live in this folder and they both actually run. Use them. Do not\\neyeball this.\\n\\n```bash\\npython3 humanize.py draft.txt --report        # clean it, show what changed\\npython3 detect.py draft.txt                    # score it, five checks\\npython3 detect.py before.txt after.txt         # prove the delta\\n```\\n\\nBoth read `slop.json`, which is the lexicon: 100+ stock words and phrases with\\nplain-English replacements, 17 invisible character classes, 11 typographic\\nsubstitutions, and 11 structural tells. It is meant to be edited. If the user\\nhas a word they always use that the lexicon strips, remove it from the file.\\n\\n## What gets fixed automatically\\n\\n**1. Invisible characters.** Zero-width spaces and joiners, word joiners,\\nsoft hyphens, byte-order marks, Unicode tag characters, non-breaking and\\nnarrow spaces. A keyboard does not produce these. They survive copy-paste,\\nthey are invisible in every editor, and they are the single most mechanical\\nthing in generated text. `humanize.py` deletes every one, including any\\nremaining Unicode format character it does not have a name for.\\n\\n**2. Typography.** Em dash to comma, en dash to hyphen, curly quotes to\\nstraight, ellipsis to three dots, bullet character to hyphen. The em dash pass\\nis the one that matters: it collapses ` — ` to `, ` and then cleans up the\\ndouble punctuation that leaves behind.\\n\\n**3. The slop lexicon.** delve, leverage, robust, seamless, crucial, tapestry,\\ntestament to, moreover, \\\"in today's fast-paced world\\\", \\\"let that sink in\\\" and\\nthe rest, each swapped for a plain word, with capitalisation preserved and\\nURLs left untouched.\\n\\n## What does NOT get fixed automatically\\n\\nStructural tells get **flagged, not rewritten**, because changing the shape of\\na sentence needs judgement:\\n\\n- \\\"It's not just X, it's Y\\\" and \\\"not only X but also Y\\\"\\n- Rule-of-three triads\\n- Rhetorical one-word question lines: \\\"The result?\\\"\\n- Rocket, fire, bulb, sparkle and dart emoji\\n- Hashtag walls\\n- Reflex engagement bait: \\\"Thoughts?\\\", \\\"Agree?\\\", \\\"Who else?\\\"\\n- Uniform sentence length and uniform bullet length\\n\\nThat list is your job. Rewrite each flagged line by hand, keeping the meaning,\\nthen re-run `detect.py`. This is the part that moves the score from REVIEW to\\nPASS, and it is the part a script cannot do.\\n\\n## The five checks\\n\\n`detect.py` scores five signals 0-100, higher is more human:\\n\\n| check | what it measures | machine looks like |\\n| --- | --- | --- |\\n| BURSTINESS | sentence-length variation | every sentence the same length |\\n| SPECIFICITY | numbers, names, concrete markers per 100 words | abstract nouns, no figures |\\n| SLOP DENSITY | lexicon hits per 100 words | stock vocabulary |\\n| FINGERPRINT | invisible chars, em dashes, curly quotes per 1k chars | typographically perfect |\\n| VOICE | contractions, person, structural tells | no contractions, staged reveals |\\n\\nThe verdict weights the mean at 60% and the **weakest single check** at 40%,\\nbecause a detector only needs one signal to fire. PASS needs an overall of 70+\\nwith no check below 55.\\n\\n## Say this honestly\\n\\nThese are five local heuristics modelled on the signals public detectors key\\non. They run entirely on the user's machine and nothing is uploaded. They are\\n**not** GPTZero, Originality, Copyleaks, Winston or Turnitin, they do not call\\nthose APIs, and they cannot promise those verdicts. Fixing what they measure\\ndoes tend to move those numbers, because they are measuring the same\\nunderlying things. That is the claim. Do not make a bigger one on the user's\\nbehalf, and do not tell a user their text is undetectable.\\n\\n## Order of operations\\n\\n1. `humanize.py draft.txt -o clean.txt --report`\\n2. Read the structural flags. Rewrite those lines yourself.\\n3. `detect.py draft.txt clean.txt` to show the before and after.\\n4. If the verdict is not PASS, fix the weakest check named in the output and\\n   go again. Two rounds is normal. Five means the draft was written by\\n   formula, and the fix is a different draft, not more passes.\\n5. Show the user the cleaned text and the score. Never the score alone.\\n\"};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nif (!S.chatId || !S.config) return [];\nconst now = DateTime.now().setZone(TZ);\nconst today = now.toISODate();\nconst inp = $input.first() ? $input.first().json : {};\nconst isRedo = !!(inp && (inp.mode === 'redo'));\nconst days = (S.plan && S.plan.days) || [];\nlet entry = days.find(d => d.date === today);\nif (!isRedo && entry && entry.post === false) return [];\nif (!entry) entry = { day: now.toFormat('ccc'), type: 'TEACH', hook: '', repo: '', angle: 'pick the strongest unused angle from the user\\'s projects or a practical AI-automation tip for business owners' };\nlet readme = '';\nif (entry.repo && CFG.github) {\n  for (const br of ['HEAD', 'main', 'master']) {\n    try {\n      readme = await this.helpers.httpRequest({ url: 'https://raw.githubusercontent.com/' + CFG.github + '/' + entry.repo + '/' + br + '/README.md', headers: { 'User-Agent': 'flowzen-linkedin-agent' } });\n      if (readme) break;\n    } catch (e) {}\n  }\n}\nreadme = String(readme || '').slice(0, 7000);\nconst redoNote = isRedo && inp.avoid ? '\\n\\nThe user asked for a NEW version. Use a different hook and a different first line than: \"' + inp.avoid + '\"' : '';\nreturn [{ json: { kind: 'post', chatId: S.chatId, needsAI: true, json: true, model: MODEL,\n  label: today + ' \\u00b7 ' + (entry.type || '') + (entry.repo ? ' \\u00b7 ' + entry.repo : ''),\n  system: sys('li-post', 'HOOK FORMULAS (hooks.json):\\n' + HOOKS_TXT + '\\n\\n=== ALSO APPLY li-human ===\\n' + SKILLS['li-human'] + '\\n\\nOUTPUT FORMAT: JSON {\"hooks\":[\"hook option 1\",\"hook option 2\",\"hook option 3\"],\"hook_used\":\"#N Name\",\"post\":\"the full post, plain text, 900-1300 characters, max 3 hashtags at the end\"}'),\n  user: 'Today\\'s slot: ' + JSON.stringify(entry) + '\\n\\n' + (readme ? 'FACTS: the README of the project \"' + entry.repo + '\" (use only facts from here):\\n' + readme : 'No project README for this slot: write a useful, specific post from general AI-automation knowledge and the user\\'s proof list, without inventing results.') + '\\n\\nRecent posts (do not repeat):\\n' + recentLog() + redoNote } }];\n"
+   },
+   "id": "b4ed90d7-86ca-4569-a324-c9f2c186316a",
+   "name": "Prep Daily Post",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -760,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "const RUBRIC_TXT = \"{\\\"version\\\":\\\"1.0\\\",\\\"total\\\":100,\\\"note\\\":\\\"Twelve items. Score each honestly - a generous score helps nobody. Most first-pass profiles land in the 30s and 40s.\\\",\\\"items\\\":[{\\\"id\\\":\\\"headline\\\",\\\"points\\\":12,\\\"full_marks\\\":\\\"States who you help and what changes for them, carries one piece of proof, and is not the job title. Uses the 220 characters, not 60.\\\"},{\\\"id\\\":\\\"about_open\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"First two lines - everything visible before 'see more' - name the reader's problem. No 'passionate about', no third-person bio, no opening with your own name.\\\"},{\\\"id\\\":\\\"about_body\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"Written to one person in second person: their problem, what you do, one number as proof, what to do next. Under 1,400 characters.\\\"},{\\\"id\\\":\\\"featured\\\",\\\"points\\\":8,\\\"full_marks\\\":\\\"Three items: best-performing post, a proof asset, and the way to contact you. Nothing empty, nothing stale.\\\"},{\\\"id\\\":\\\"banner\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"One line of positioning and one way to reach you. Not the default gradient, not a stock skyline.\\\"},{\\\"id\\\":\\\"photo\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"Face fills roughly 60% of the frame, eyes visible, shot in the last two years, background not distracting.\\\"},{\\\"id\\\":\\\"current_role\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"One line of scope, then two to three outcome bullets with numbers. Duties are not outcomes.\\\"},{\\\"id\\\":\\\"experience_depth\\\",\\\"points\\\":8,\\\"full_marks\\\":\\\"Last two roles detailed, everything older than ten years compressed to a single line each.\\\"},{\\\"id\\\":\\\"skills\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"Top three skills are the three you want to be hired for and are endorsed. The other 47 are noise.\\\"},{\\\"id\\\":\\\"recommendations\\\",\\\"points\\\":8,\\\"full_marks\\\":\\\"At least three received in the last two years, each naming a specific outcome rather than character.\\\"},{\\\"id\\\":\\\"activity\\\",\\\"points\\\":10,\\\"full_marks\\\":\\\"Posted or commented in the last seven days. An empty activity feed reads as an abandoned profile.\\\"},{\\\"id\\\":\\\"contact\\\",\\\"points\\\":6,\\\"full_marks\\\":\\\"Custom URL, a working email or booking link in contact info, and the same handle as your other platforms.\\\"}]}\";\n\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {\"li-profile\": \"---\\nname: li-profile\\ndescription: >-\\n  Score a LinkedIn profile out of 100 against a 12-part rubric and rewrite the\\n  parts that lose points - headline, about, experience, featured, banner. Use\\n  when the user says \\\"optimize my profile\\\", \\\"score my LinkedIn\\\", \\\"rewrite my\\n  headline\\\", \\\"fix my about section\\\", or pastes their profile and asks how it\\n  reads.\\n---\\n\\n# li-profile\\n\\nA profile is not a resume. A resume answers \\\"what have you done\\\". A profile\\nanswers \\\"should I message this person\\\", and it answers it in about four\\nseconds, from the headline and the first two lines of the about.\\n\\n## Input\\n\\nAsk the user to paste: headline, about section, current role and the last two\\nexperience entries, plus whether they have a banner and featured section. A\\nscreenshot of the top card is enough for the first pass. Do not log into\\nLinkedIn on their behalf.\\n\\n## Score it\\n\\nRead `rubric.json` in this folder. Twelve items, 100 points, each with what\\nfull marks looks like. Score every item, show the table, and give the total.\\nBe honest - most profiles land in the 30s and 40s on the first pass, and a\\ngenerous score is useless.\\n\\n```\\nPROFILE SCORE  41/100\\n\\n  headline            3/12   job title only, no outcome, no audience\\n  about first 2 lines 2/10   opens with \\\"passionate about\\\"\\n  about body          4/10   history, not offer\\n  featured            0/8    empty\\n  banner              0/6    default blue\\n  ...\\n```\\n\\n## Then rewrite, in this order\\n\\nFix in descending order of points lost. Do not rewrite everything at once -\\nthe user has to actually paste each of these in.\\n\\n**1. Headline (220 characters).** The formula that works:\\n`{what you do for whom} | {proof} | {how to start}`. Not your job title. Not\\n\\\"Helping X do Y\\\" as the first three words, which every second profile now\\nopens with. Give three options.\\n\\n**2. About, first two lines.** Everything after line 2 is behind \\\"see more\\\" on\\nmobile, so those two lines are the whole about section for most readers. They\\nmust state who you help and what changes. No \\\"passionate\\\", no \\\"results-driven\\\",\\nno third-person bio, no opening with your own name.\\n\\n**3. About body.** Written to one reader, in the second person. Structure:\\nthe problem they have, what you do about it, one piece of proof with a number,\\nwhat to do next. Under 1,400 characters even though the limit is 2,600.\\n\\n**4. Featured.** Three items: the best post, the proof asset, the way to\\ncontact. An empty featured section is eight points and the only place on the\\nprofile you fully control.\\n\\n**5. Experience.** Each role gets one line of scope and two to three bullets\\nthat are outcomes with numbers, not duties. Cut anything older than ten years\\nto a single line.\\n\\n**6. Banner.** One sentence of positioning and one way to reach you. The\\ndefault blue gradient is the clearest signal on the page that nobody is home.\\n\\n## Output\\n\\nScore table, then the rewrites as copy-ready blocks in fix-first order, each\\none already run through `/li-human`. Re-score at the end and show the delta\\nhonestly - if the rewrite gets to 88 and not 98, say 88, and say what the\\nremaining points need (usually recommendations, a real banner and posting\\nhistory, none of which a rewrite can create).\\n\\nNothing is saved to LinkedIn by this skill. The user pastes each section in.\\n\"};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nif (!S.chatId || !S.config) return [];\nif (!CFG.profileText) return [{ json: { kind: 'direct', chatId: S.chatId, needsAI: false, text: 'Monthly profile check. Send /profile followed by your current headline and About section, and I\\'ll score it and suggest rewrites.' } }];\nreturn [{ json: { kind: 'text', chatId: S.chatId, needsAI: true, model: MODEL,\n  system: sys('li-profile', 'RUBRIC (rubric.json):\\n' + RUBRIC_TXT + '\\n\\nOUTPUT FORMAT: plain text for Telegram. Start with \"Monthly profile check\". Score lines, then copy-ready rewrites in fix-first order. No markdown.'),\n  user: 'Score and rewrite this LinkedIn profile (from the user\\'s settings):\\n\\n' + CFG.profileText + '\\n\\nIf it looks out of date, tell them to send /profile with the current text.' } }];\n"
+   },
+   "id": "1944ba2c-4f87-4750-88e2-688774db7022",
+   "name": "Prep Profile",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -760,
+    400
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nif (!S.chatId || !S.config) return [];\n// Free search plans block \"site:\" and long OR queries, so search one role + one place at a time\n// and keep only linkedin.com/in links afterwards.\nconst list = (x) => String(x || '').split(/[\\n,;]+/).map(t => t.trim()).filter(Boolean);\nconst roles = list(CFG.audience); const locs = list(CFG.countries);\nconst i = S.prospectIdx = (S.prospectIdx || 0) + 1;\nconst role = roles.length ? roles[i % roles.length] : 'founder';\nconst loc = locs.length ? locs[Math.floor(i / Math.max(roles.length, 1)) % locs.length] : '';\nconst manual = !!($input.first() && $input.first().json.mode === 'people');\nreturn [{ json: { q: (role + ' ' + loc + ' linkedin').trim(), chatId: S.chatId, manual } }];\n"
+   },
+   "id": "b6e0bf07-44d5-4986-983e-2bf2b4a554ef",
+   "name": "Prep Prospect Search",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -980,
+    600
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nif (!S.chatId || !S.config) return [];\nconst list = (x) => String(x || '').split(/[\\n,;]+/).map(t => t.trim()).filter(Boolean);\nconst kws = list(CFG.keywords || CFG.services || 'AI automation');\nconst i = S.commentIdx = (S.commentIdx || 0) + 1;\nconst manual = !!($input.first() && $input.first().json.mode === 'find');\nreturn [{ json: { q: kws[i % kws.length] + ' linkedin.com/posts', tbs: manual ? 'qdr:m' : 'qdr:w', chatId: S.chatId, manual } }];\n"
+   },
+   "id": "ce4f07ec-c68c-4ea2-a1aa-80ba55db2b80",
+   "name": "Prep Comment Search",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -980,
+    800
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://google.serper.dev/search",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify(Object.assign({ q: $json.q, num: 20 }, $json.page ? { page: $json.page } : {}, $json.tbs ? { tbs: $json.tbs } : {})) }}",
+    "options": {}
+   },
+   "id": "5f0e2a14-cacb-4782-8a45-bd8a6f50559a",
+   "name": "Serper Profiles",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    -760,
+    600
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "",
+     "name": "Serper key"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://google.serper.dev/search",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify(Object.assign({ q: $json.q, num: 20 }, $json.page ? { page: $json.page } : {}, $json.tbs ? { tbs: $json.tbs } : {})) }}",
+    "options": {}
+   },
+   "id": "9d17fbd0-1b94-4fba-9c0b-239056bb7dac",
+   "name": "Serper Posts",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    -760,
+    800
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "",
+     "name": "Serper key"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {\"li-dm\": \"---\\nname: li-dm\\ndescription: >-\\n  Write connection notes and DM follow-ups that get replies - the 200-character\\n  invite, the first message, and the two follow-ups. Use when the user says\\n  \\\"write a connection request\\\", \\\"DM this person\\\", \\\"outreach message\\\", \\\"how do I\\n  follow up\\\", or is reaching out to someone specific on LinkedIn.\\n---\\n\\n# li-dm\\n\\nThe invite note is 200 characters. The first DM decides whether there is a\\nsecond one. Neither is a pitch.\\n\\n## Before writing, get the specifics\\n\\nAsk for, in one batched question:\\n\\n1. **Who** - name, role, company.\\n2. **The hook** - the actual reason to reach out now. A post they wrote, a\\n   thing their company shipped, a mutual connection, a talk they gave. Not\\n   \\\"they fit my ICP\\\".\\n3. **What the user wants** - a conversation, a referral, a job, a sale. Be\\n   honest internally, even if the message does not lead with it.\\n\\nIf there is no specific reason to message this person today, say so. A message\\nwith no reason is what everyone else sends, and it is why their reply rate is\\n2%.\\n\\n## The invite note (200 characters)\\n\\n```\\n{one specific reference to them} + {one line of who you are} + {no ask}\\n```\\n\\nThe note asks for nothing. It exists to make the accept obvious. Under 200\\ncharacters including spaces - count them and show the count.\\n\\n```\\nSaw your post on killing the discovery call - we did the same thing in March\\nand it worked. I run ops at a 12-person studio. Would like to follow along.\\n                                                                    [187/200]\\n```\\n\\n## The first message, after they accept\\n\\nWait a day. Then:\\n\\n- **Two to four sentences.** A screen of text is a delete.\\n- **Reference the specific thing** from the note - continuity is the whole\\n  reason the note was specific.\\n- **Give something before asking.** A number, a template, a name, an answer.\\n- **One ask, and make it small.** \\\"Worth a 15-minute call?\\\" beats \\\"let me walk\\n  you through our platform\\\".\\n- **No calendar link in message one.** It reads as a funnel, because it is.\\n\\n## Follow-ups\\n\\nTwo. That is the number.\\n\\n- **+4 days** - add something new. Never \\\"just bumping this\\\" or \\\"following up\\n  on my last message\\\". If you have nothing new, you have no follow-up.\\n- **+10 days** - the close-the-loop message. Say you will stop, and mean it.\\n  This one gets a surprising share of the total replies, because it removes\\n  the pressure.\\n\\nThen stop. A third follow-up converts nobody and costs the relationship.\\n\\n## Never\\n\\n- Never send an automated connection or message sequence. Automated outreach\\n  tools violate LinkedIn's User Agreement and get accounts restricted.\\n- Never fabricate a mutual connection, a shared school, or having read\\n  something the user has not read.\\n- Never write the message that opens \\\"I hope this message finds you well\\\".\\n- Never send more than 20 invites a day. Beyond that, LinkedIn throttles the\\n  account, and a throttled account is a dead one.\\n\\n## Output\\n\\nThe invite note with its character count, the first message, and both\\nfollow-ups with the day they go out. All humanized through `/li-human`. The\\nuser sends every one of them by hand.\\n\"};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nconst meta = $('Prep Prospect Search').first().json;\nconst sr = $input.first().json || {};\nif (sr.error) return [{ json: { kind: 'direct', chatId: meta.chatId, needsAI: false, text: 'Profile search failed: ' + (sr.error.message || '') + ' ' + (sr.error.description || '') } }];\nconst seen = new Set(S.seenProfiles || []);\nconst res = ($input.first().json.organic || []).filter(r => /linkedin\\.com\\/in\\//.test(r.link || '') && !seen.has(r.link.split('?')[0]));\nconst pick = res.slice(0, CFG.perDay || 15).map(r => ({ link: r.link.split('?')[0], title: r.title || '', snippet: r.snippet || '' }));\nif (!pick.length) return [{ json: { kind: 'direct', chatId: meta.chatId, needsAI: false, text: 'No new LinkedIn profiles found for: ' + meta.q + '. Send /people again to try the next role and place.' } }];\nS.seenProfiles = [...(S.seenProfiles || []), ...pick.map(p => p.link)].slice(-2000);\nreturn [{ json: { kind: 'prospects', chatId: meta.chatId, needsAI: true, json: true, model: MODEL, results: pick,\n  system: sys('li-dm', 'OUTPUT FORMAT: JSON array [{\"i\":0,\"fit\":\"one short line on why this person could need the user\\'s services\",\"note\":\"connection note under 200 characters, specific to them, no pitch, no link\"}] with one entry per person, same order.'),\n  user: 'Write connection notes for these people found on Google. Use only what their title/snippet says; if it is too thin to be specific, keep the note short and honest.\\n\\n' + pick.map((p, i) => i + '. ' + p.title + '\\n' + p.snippet).join('\\n\\n') } }];\n"
+   },
+   "id": "4f76418b-0b56-4f4c-abd4-33c49c82d3b2",
+   "name": "Prep DM Notes",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -540,
+    600
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {\"li-comment\": \"---\\nname: li-comment\\ndescription: >-\\n  Write comments on other people's LinkedIn posts that read as a person with an\\n  opinion, not a bot. Use when the user pastes a post and wants a comment, says\\n  \\\"comment on this\\\", \\\"engage with this\\\", \\\"what do I say here\\\", or wants a batch\\n  of comments for their engagement round.\\n---\\n\\n# li-comment\\n\\nCommenting is the highest-leverage thing on LinkedIn and the easiest to do\\nbadly. A comment on a post with 400 reactions gets seen by more people than\\nmost of your own posts. A generic one gets seen by nobody and costs you\\ncredibility with the author.\\n\\n## Input\\n\\nThe user pastes the post text (and the author's name and role if they have\\nit). If they paste a screenshot, read it. If they give you a URL you cannot\\nopen, ask them to paste the text - do not guess what the post said, and do not\\nuse browser automation to scrape the feed.\\n\\n## The nine comment types\\n\\nPick by what the post actually is. Never default to type 1.\\n\\n| # | type | when | shape |\\n| --- | --- | --- | --- |\\n| 1 | **Add a datum** | post makes a claim you can support with a number | \\\"We saw the same thing: 40% of our...\\\" |\\n| 2 | **Add the missing case** | post is right but incomplete | \\\"This holds until {condition}. Then...\\\" |\\n| 3 | **Respectful disagree** | you genuinely think it is wrong | name the agreement first, then the fork |\\n| 4 | **Extend one line** | one sentence in the post is the good one | quote it, then build on it |\\n| 5 | **Ask the real question** | post skipped the hard part | one question, specific, no \\\"curious to hear\\\" |\\n| 6 | **The receipt** | you have done the thing they described | what happened, in two sentences |\\n| 7 | **The correction** | there is a factual error | be right, be brief, be kind, be sure |\\n| 8 | **The reframe** | the post has the right facts and the wrong frame | \\\"Another way to read this:\\\" |\\n| 9 | **The one-liner** | the post needs nothing, you want presence | under 12 words, must be funny or true |\\n\\n## Rules\\n\\n- **2 to 4 sentences.** Longer reads as a hijack. Shorter reads as filler.\\n- **Never open with \\\"Great post\\\"**, \\\"Love this\\\", \\\"So true\\\", \\\"Couldn't agree\\n  more\\\", \\\"This resonates\\\", or the author's first name followed by an\\n  exclamation mark. All six are invisible.\\n- **No emoji openers.** No 🔥 or 👏 as a first character.\\n- **Never restate the post.** The author knows what they wrote and so does\\n  everyone reading.\\n- **One idea.** A comment with two points reads as a blog attempt.\\n- **Say the specific thing.** If the comment could sit under any post on the\\n  topic, it is not a comment, it is noise.\\n- **Disagreement is allowed and works**, but the agreement has to come first\\n  and be real.\\n\\n## Output\\n\\nGive **two options of different types**, labelled, plus a one-line reason for\\nthe one you would post. Run both through `/li-human` first - a comment with an\\nem dash in it is more obviously machine-written than a post, because comments\\nare short and people read them closely.\\n\\n```\\nCOMMENT OPTIONS  (on @author's post about hiring)\\n\\n[6 · Receipt]\\nWe tried the no-resume version of this for 3 hires last year. Two were the\\nbest hires we made. The third was a disaster, and the difference was whether\\nthey had done the actual job before, not how they interviewed.\\n\\n[3 · Respectful disagree]\\nAgree on the signal problem. But the fix that worked for us was not removing\\nthe resume, it was giving every candidate the same 90-minute paid task. Same\\noutcome, far less argument internally.\\n\\nPost the first. It is your own data and it concedes a failure, which is the\\npart people reply to.\\n```\\n\\n## Batch mode\\n\\nIf the user wants an engagement round, ask for the 5-10 posts as pasted text\\nin one message, return one comment each in a single block, and keep a running\\nnote of who they have already commented on this week in\\n`~/.claude/linkedin/log.md`. Commenting on the same three people every day is\\nvisible and it looks like what it is.\\n\\n## Never\\n\\nDo not auto-post. Do not use a browser tool to publish comments on the user's\\nbehalf. Automated posting and scraping both violate LinkedIn's User Agreement\\nand put the account at risk. This skill writes the comment. The user posts it.\\n\"};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nconst meta = $('Prep Comment Search').first().json;\nconst sr = $input.first().json || {};\nif (sr.error) return meta.manual ? [{ json: { kind: 'direct', chatId: meta.chatId, needsAI: false, text: 'Post search failed: ' + (sr.error.message || '') + ' ' + (sr.error.description || '') } }] : [];\nconst seen = new Set(S.seenPosts || []);\nconst res = ($input.first().json.organic || []).filter(r => /linkedin\\.com\\/posts\\//.test(r.link || '') && !seen.has(r.link.split('?')[0]));\nconst pick = res.slice(0, 3).map(r => ({ link: r.link.split('?')[0], title: r.title || '', snippet: r.snippet || '' }));\nif (!pick.length) return meta.manual ? [{ json: { kind: 'direct', chatId: meta.chatId, needsAI: false, text: 'No fresh posts found for your keywords right now. Try again later or add more keywords in the setup form.' } }] : [];\nS.seenPosts = [...(S.seenPosts || []), ...pick.map(p => p.link)].slice(-2000);\nreturn [{ json: { kind: 'comments', chatId: meta.chatId, needsAI: true, json: true, model: MODEL, results: pick,\n  system: sys('li-comment', 'OUTPUT FORMAT: JSON array [{\"i\":0,\"type\":\"comment type name\",\"comment\":\"2-4 sentences, ready to paste\"}] one per post, same order. If the snippet is too thin to say something specific, set comment to \"\" .'),\n  user: 'Write one comment for each of these recent LinkedIn posts. You only have the Google snippet, so stay on what it actually says. The goal is to be noticed by potential clients for the user\\'s services, without pitching.\\n\\n' + pick.map((p, i) => i + '. ' + p.title + '\\n' + p.snippet).join('\\n\\n') } }];\n"
+   },
+   "id": "2600a4f3-a2ee-42b2-bca2-ddc51476617c",
+   "name": "Prep Comments",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -540,
+    800
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nreturn $input.all();\n"
+   },
+   "id": "568a82c9-9021-407c-a0f9-3e0e694f14c9",
+   "name": "Pack",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -320,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "e9bac109-4b24-4b37-a409-b1e55440a6ef",
+       "leftValue": "={{ $json.needsAI }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "21531778-a1fd-4a52-9333-410d9c8432a6",
+   "name": "Needs AI?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    -100,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $json.model || 'gemini-3.5-flash-lite' }}:generateContent",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "googlePalmApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [{ text: $json.system }] }, contents: [{ role: 'user', parts: [{ text: $json.user }] }], generationConfig: $json.json ? { temperature: 0.8, responseMimeType: 'application/json' } : { temperature: 0.8 } }) }}",
+    "options": {
+     "timeout": 120000
+    }
+   },
+   "id": "b1203422-3759-4f72-a4cd-ae174aae6688",
+   "name": "Gemini",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    120,
+    -100
+   ],
+   "credentials": {
+    "googlePalmApi": {
+     "id": "",
+     "name": "Gemini"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000,
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nconst LEX = [{\"f\": \"in the ever-evolving landscape of\", \"r\": \"in\"}, {\"f\": \"in the ever-changing world of\", \"r\": \"in\"}, {\"f\": \"in today's fast-paced world\", \"r\": \"right now\"}, {\"f\": \"i am excited to announce\", \"r\": \"\"}, {\"f\": \"it is worth noting that\", \"r\": \"note that\"}, {\"f\": \"what are your thoughts?\", \"r\": \"\"}, {\"f\": \"in today's digital age\", \"r\": \"right now\"}, {\"f\": \"had the opportunity to\", \"r\": \"got to\"}, {\"f\": \"imagine a world where\", \"r\": \"imagine if\"}, {\"f\": \"at the end of the day\", \"r\": \"\"}, {\"f\": \"i'm thrilled to share\", \"r\": \"\"}, {\"f\": \"we've all been there\", \"r\": \"\"}, {\"f\": \"drop a comment below\", \"r\": \"\"}, {\"f\": \"it's no secret that\", \"r\": \"\"}, {\"f\": \"the choice is yours\", \"r\": \"\"}, {\"f\": \"without further ado\", \"r\": \"\"}, {\"f\": \"save this for later\", \"r\": \"\"}, {\"f\": \"the future is here\", \"r\": \"\"}, {\"f\": \"the harsh truth is\", \"r\": \"\"}, {\"f\": \"when it comes to\", \"r\": \"with\"}, {\"f\": \"here's the thing\", \"r\": \"\"}, {\"f\": \"let that sink in\", \"r\": \"\"}, {\"f\": \"food for thought\", \"r\": \"\"}, {\"f\": \"a wide range of\", \"r\": \"many\"}, {\"f\": \"move the needle\", \"r\": \"make a difference\"}, {\"f\": \"i am humbled to\", \"r\": \"\"}, {\"f\": \"read that again\", \"r\": \"\"}, {\"f\": \"dive deep into\", \"r\": \"get into\"}, {\"f\": \"transformative\", \"r\": \"big\"}, {\"f\": \"groundbreaking\", \"r\": \"new\"}, {\"f\": \"treasure trove\", \"r\": \"pile\"}, {\"f\": \"a testament to\", \"r\": \"proof of\"}, {\"f\": \"you're welcome\", \"r\": \"\"}, {\"f\": \"revolutionize\", \"r\": \"change\"}, {\"f\": \"comprehensive\", \"r\": \"complete\"}, {\"f\": \"game-changing\", \"r\": \"big\"}, {\"f\": \"in conclusion\", \"r\": \"so\"}, {\"f\": \"let's face it\", \"r\": \"\"}, {\"f\": \"needle-moving\", \"r\": \"useful\"}, {\"f\": \"spoiler alert\", \"r\": \"\"}, {\"f\": \"who's with me\", \"r\": \"\"}, {\"f\": \"cutting-edge\", \"r\": \"new\"}, {\"f\": \"game-changer\", \"r\": \"big deal\"}, {\"f\": \"unparalleled\", \"r\": \"unmatched\"}, {\"f\": \"meticulously\", \"r\": \"carefully\"}, {\"f\": \"multifaceted\", \"r\": \"complicated\"}, {\"f\": \"testament to\", \"r\": \"proof of\"}, {\"f\": \"additionally\", \"r\": \"also\"}, {\"f\": \"nevertheless\", \"r\": \"still\"}, {\"f\": \"consequently\", \"r\": \"so\"}, {\"f\": \"picture this\", \"r\": \"\"}, {\"f\": \"underscores\", \"r\": \"shows\"}, {\"f\": \"cornerstone\", \"r\": \"base\"}, {\"f\": \"plethora of\", \"r\": \"lots of\"}, {\"f\": \"furthermore\", \"r\": \"also\"}, {\"f\": \"importantly\", \"r\": \"\"}, {\"f\": \"in order to\", \"r\": \"to\"}, {\"f\": \"delve into\", \"r\": \"look at\"}, {\"f\": \"leveraging\", \"r\": \"using\"}, {\"f\": \"facilitate\", \"r\": \"help\"}, {\"f\": \"streamline\", \"r\": \"simplify\"}, {\"f\": \"underscore\", \"r\": \"show\"}, {\"f\": \"seamlessly\", \"r\": \"cleanly\"}, {\"f\": \"invaluable\", \"r\": \"useful\"}, {\"f\": \"meticulous\", \"r\": \"careful\"}, {\"f\": \"innovative\", \"r\": \"new\"}, {\"f\": \"remarkable\", \"r\": \"notable\"}, {\"f\": \"compelling\", \"r\": \"convincing\"}, {\"f\": \"north star\", \"r\": \"goal\"}, {\"f\": \"ultimately\", \"r\": \"in the end\"}, {\"f\": \"in essence\", \"r\": \"basically\"}, {\"f\": \"deep dive\", \"r\": \"breakdown\"}, {\"f\": \"utilizing\", \"r\": \"using\"}, {\"f\": \"embark on\", \"r\": \"start\"}, {\"f\": \"spearhead\", \"r\": \"lead\"}, {\"f\": \"cultivate\", \"r\": \"build\"}, {\"f\": \"myriad of\", \"r\": \"many\"}, {\"f\": \"landscape\", \"r\": \"market\"}, {\"f\": \"ecosystem\", \"r\": \"system\"}, {\"f\": \"buckle up\", \"r\": \"\"}, {\"f\": \"leverage\", \"r\": \"use\"}, {\"f\": \"showcase\", \"r\": \"show\"}, {\"f\": \"seamless\", \"r\": \"clean\"}, {\"f\": \"holistic\", \"r\": \"whole\"}, {\"f\": \"profound\", \"r\": \"big\"}, {\"f\": \"tapestry\", \"r\": \"mix\"}, {\"f\": \"paradigm\", \"r\": \"model\"}, {\"f\": \"plethora\", \"r\": \"lots\"}, {\"f\": \"moreover\", \"r\": \"also\"}, {\"f\": \"utilize\", \"r\": \"use\"}, {\"f\": \"harness\", \"r\": \"use\"}, {\"f\": \"elevate\", \"r\": \"improve\"}, {\"f\": \"amplify\", \"r\": \"boost\"}, {\"f\": \"curated\", \"r\": \"picked\"}, {\"f\": \"empower\", \"r\": \"let\"}, {\"f\": \"pivotal\", \"r\": \"key\"}, {\"f\": \"crucial\", \"r\": \"important\"}, {\"f\": \"bespoke\", \"r\": \"custom\"}, {\"f\": \"journey\", \"r\": \"process\"}, {\"f\": \"synergy\", \"r\": \"overlap\"}, {\"f\": \"arsenal\", \"r\": \"set\"}, {\"f\": \"notably\", \"r\": \"\"}, {\"f\": \"foster\", \"r\": \"build\"}, {\"f\": \"unlock\", \"r\": \"get\"}, {\"f\": \"curate\", \"r\": \"pick\"}, {\"f\": \"robust\", \"r\": \"solid\"}, {\"f\": \"myriad\", \"r\": \"many\"}, {\"f\": \"beacon\", \"r\": \"signal\"}, {\"f\": \"delve\", \"r\": \"look\"}, {\"f\": \"vital\", \"r\": \"important\"}, {\"f\": \"realm\", \"r\": \"world\"}, {\"f\": \"hence\", \"r\": \"so\"}, {\"f\": \"thus\", \"r\": \"so\"}];\nconst esc = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nfunction matchCase(src, rep) { if (!rep) return rep; if (src === src.toUpperCase() && src.length > 1) return rep.toUpperCase(); if (src[0] === src[0].toUpperCase()) return rep[0].toUpperCase() + rep.slice(1); return rep; }\nfunction humanize(t) {\n  t = String(t || '');\n  const urls = []; t = t.replace(/https?:\\/\\/\\S+|www\\.\\S+/g, m => { urls.push(m); return '\\u0000U' + (urls.length - 1) + '\\u0000'; });\n  t = t.replace(/[\\u200B-\\u200D\\u2060\\uFEFF\\u00AD\\u180E\\u061C\\u200E\\u200F]/g, '').replace(/[\\u{E0000}-\\u{E007F}]/gu, '').replace(/[\\u00A0\\u202F\\u2007\\u2009\\u200A]/g, ' ');\n  t = t.replace(/\\s*\\u2014\\s*/g, ', ').replace(/(\\d)\\s*\\u2013\\s*(?=\\d)/g, '$1-').replace(/\\s+\\u2013\\s+/g, ', ').replace(/\\u2013/g, '-');\n  t = t.replace(/[\\u2018\\u2019]/g, \"'\").replace(/[\\u201C\\u201D]/g, '\"').replace(/\\u2026/g, '...').replace(/^\\s*\\u2022\\s*/gm, '- ');\n  t = t.replace(/\\*\\*(.+?)\\*\\*/g, '$1').replace(/^#{1,6}\\s+/gm, '');\n  for (const e of LEX) { const re = new RegExp('\\\\b' + esc(e.f).replace(/ /g, '\\\\s+') + '\\\\b', 'gi'); t = t.replace(re, m => matchCase(m, e.r)); }\n  t = t.replace(/,\\s*([,.;:!?])/g, '$1').replace(/[ \\t]{2,}/g, ' ').replace(/\\s+([,.;:!?])/g, '$1').replace(/\\n{3,}/g, '\\n\\n');\n  t = t.replace(/\\u0000U(\\d+)\\u0000/g, (m, i) => urls[+i]);\n  return t.trim();\n}\nfunction parseJSON(raw) { try { return JSON.parse(raw); } catch (e) { const m = String(raw).match(/[\\[{][\\s\\S]*[\\]}]/); try { return m ? JSON.parse(m[0]) : null; } catch (e2) { return null; } } }\nfunction chunks(text) { const out = []; let t = text; while (t.length > 3900) { let cut = t.lastIndexOf('\\n\\n', 3900); if (cut < 1000) cut = 3900; out.push(t.slice(0, cut)); t = t.slice(cut).trim(); } if (t) out.push(t); return out; }\n\nconst items = $input.all();\nconst out = [];\nfor (let i = 0; i < items.length; i++) {\n  const j = items[i].json;\n  let meta, raw;\n  if (j.candidates || j.error) {\n    meta = $('Pack').itemMatching(i).json;\n    raw = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map(p => p.text || '').join('') : '';\n    if (!raw) { out.push({ json: { kind: 'text', chatId: meta.chatId, text: 'The AI returned nothing for this ' + meta.kind + ' (' + JSON.stringify(j.error || j.promptFeedback || {}).slice(0, 300) + '). Try again later.' } }); continue; }\n  } else { meta = j; raw = j.rawPost || j.text || ''; }\n  const chatId = meta.chatId;\n  if (meta.kind === 'post') {\n    let post = raw, hooks = [], used = '';\n    if (j.candidates) { const p = parseJSON(raw); if (p && p.post) { post = p.post; hooks = p.hooks || []; used = p.hook_used || ''; } }\n    post = humanize(post);\n    const foot = '\\n\\n\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\n' + (hooks.length ? 'Hook options:\\n' + hooks.map((h, k) => (k + 1) + '. ' + h).join('\\n') + '\\nUsed: ' + used + '\\n' : '') + post.length + ' characters. Tap Approve to post, Rewrite for a new version, or reply to this message with your own edit.';\n    let text = 'DRAFT \\u00b7 ' + (meta.label || '') + '\\n\\n' + post + foot;\n    if (text.length > 4000) text = text.slice(0, 4000);\n    out.push({ json: { kind: 'post', chatId, text } });\n    continue;\n  }\n  let text = '';\n  if (meta.kind === 'plan') {\n    const p = parseJSON(raw);\n    if (p && Array.isArray(p.days)) {\n      const avoidTxt = String(CFG.avoid || '').toLowerCase();\n      p.days = p.days.map(d => (d.repo && avoidTxt.includes(String(d.repo).toLowerCase())) ? Object.assign({}, d, { repo: '', angle: 'a practical AI-automation tip for business owners' }) : d);\n      if ((CFG.postsPerWeek || 5) >= 7) p.days.forEach(d => { d.post = true; if (!d.type) d.type = 'TEACH'; if (!d.angle) d.angle = 'a practical AI-automation tip for business owners'; });\n      S.plan = p; S.planMade = new Date().toISOString();\n      text = 'THIS WEEK\\'S PLAN\\n\\n' + (p.summary || '') + '\\n\\n' + p.days.map(d => d.day + ' ' + d.date + '  ' + (d.post === false ? 'engage only' : (d.type + '  ' + d.hook + '\\n   ' + (d.repo ? '[' + d.repo + '] ' : '') + d.angle))).join('\\n') + (p.engage ? '\\n\\nENGAGE\\n' + p.engage : '') + '\\n\\nDrafts arrive daily for approval. Send /post to get today\\'s now.';\n    } else text = 'Could not read the plan the AI returned. Send /plan to try again.';\n  } else if (meta.kind === 'prospects' || meta.kind === 'comments') {\n    // One Telegram message per person/post; the note or comment sits in a <code> block,\n    // which Telegram copies with a single tap.\n    const arr = parseJSON(raw) || [];\n    const H = (x) => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n    const isP = meta.kind === 'prospects';\n    const msgs = [];\n    meta.results.forEach((r, k) => {\n      const a = arr.find(x => x.i === k) || arr[k] || {};\n      const body = humanize(isP ? (a.note || '') : (a.comment || ''));\n      if (!body) return;\n      msgs.push({ json: { kind: 'text', chatId, html: '<b>' + (msgs.length + 1) + '. ' + H(r.title) + '</b>\\n' + H(r.link) + (isP && a.fit ? '\\nWhy: ' + H(a.fit) : '') + (!isP && a.type ? '\\n[' + H(a.type) + ']' : '') + '\\n\\n<code>' + H(body) + '</code>' } });\n    });\n    if (!msgs.length) continue;\n    out.push({ json: { kind: 'text', chatId, text: isP\n      ? 'TODAY\\'S PEOPLE TO CONNECT WITH (' + msgs.length + ')\\nOne message per person. Tap the grey note to copy it, open the link, click Connect, paste the note. Max 20 a day.'\n      : 'POSTS TO COMMENT ON (' + msgs.length + ')\\nOne message per post. Read the full post first, tap the grey comment to copy it, adjust if needed, then comment.' } });\n    for (const m of msgs) out.push(m);\n    continue;\n  } else if (meta.kind === 'direct') {\n    text = meta.text;\n  } else {\n    text = humanize(raw);\n  }\n  for (const c of chunks(text)) out.push({ json: { kind: 'text', chatId, text: c } });\n}\nreturn out;\n"
+   },
+   "id": "e0e527b4-7eb9-42b6-b303-f4f95522ba50",
+   "name": "Post-process",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    340,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "01e1bdd9-3745-41de-a230-2fad9cfb09e6",
+       "leftValue": "={{ $json.kind }}",
+       "rightValue": "post",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "bbb91284-9cc7-453c-a29c-b72e56d2fba1",
+   "name": "Is Draft?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    560,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "chatId": "={{ $json.chatId }}",
+    "text": "={{ $json.html || String($json.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "replyMarkup": "inlineKeyboard",
+    "inlineKeyboard": {
+     "rows": [
+      {
+       "row": {
+        "buttons": [
+         {
+          "text": "Approve & Post",
+          "additionalFields": {
+           "callback_data": "post"
+          }
+         },
+         {
+          "text": "Rewrite",
+          "additionalFields": {
+           "callback_data": "redo"
+          }
+         },
+         {
+          "text": "Skip",
+          "additionalFields": {
+           "callback_data": "skip"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "additionalFields": {
+     "appendAttribution": false,
+     "disable_web_page_preview": true,
+     "parse_mode": "HTML"
+    }
+   },
+   "id": "a74f36a4-eb3c-4820-9601-f8c2dc0d53e9",
+   "name": "Send Draft",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    780,
+    -100
+   ],
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram Flowzen bot"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "chatId": "={{ $json.chatId }}",
+    "text": "={{ $json.html || String($json.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "additionalFields": {
+     "appendAttribution": false,
+     "disable_web_page_preview": true,
+     "parse_mode": "HTML"
+    }
+   },
+   "id": "99d86aa9-2a29-48d4-9f64-965b2f3039e9",
+   "name": "Send Text",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    780,
+    100
+   ],
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram Flowzen bot"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "url": "https://api.linkedin.com/v2/userinfo",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "linkedInOAuth2Api",
+    "options": {}
+   },
+   "id": "ac52f005-b4b7-470d-a087-2c4dc825732a",
+   "name": "LinkedIn Me",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    -540,
+    -500
+   ],
+   "credentials": {
+    "linkedInOAuth2Api": {
+     "id": "",
+     "name": "LinkedIn Flowzen"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "person": "={{ $json.sub }}",
+    "text": "={{ $('Route').first().json.postText }}",
+    "additionalFields": {
+     "visibility": "PUBLIC"
+    }
+   },
+   "id": "510de0b0-b968-4fad-a8c7-4aefb2217ca8",
+   "name": "LinkedIn Post",
+   "type": "n8n-nodes-base.linkedIn",
+   "typeVersion": 1,
+   "position": [
+    -320,
+    -500
+   ],
+   "credentials": {
+    "linkedInOAuth2Api": {
+     "id": "",
+     "name": "LinkedIn Flowzen"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "jsCode": "\nconst S = $getWorkflowStaticData('global');\nconst CFG = S.config || {};\nconst TZ = CFG.tz || 'Asia/Karachi';\nconst MODEL = CFG.model || 'gemini-3.5-flash-lite';\nconst SKILLS = {};\nconst RUNTIME_NOTE = 'You are running inside an automated n8n workflow, not Claude Code. Ignore any instruction in the skill text about reading or writing files, running scripts, logging, or using browser tools: everything you need is in this prompt. Never publish anything; you only write text for the user to approve. Follow the OUTPUT FORMAT exactly.';\nconst HARD_RULES = [\n  'HARD RULES:',\n  '- Never invent numbers, clients, results, employers or quotes. Use only facts given in this prompt (README text, the user\\'s proof list, or text the user pasted). If a number is needed and missing, leave {{your number}}.',\n  '- Never write about anything in the user\\'s \"Never write about\" list.',\n  '- Plain text only: LinkedIn does not render markdown. No **bold**, no # headings. No em dashes (\\u2014).',\n  '- Write in natural English for business owners in the user\\'s target locations.',\n].join('\\n');\nfunction profileBlock() {\n  return [\n    'ABOUT THE USER',\n    'Name: ' + (CFG.name || ''),\n    'What they sell: ' + (CFG.services || ''),\n    'Ideal clients: ' + (CFG.audience || ''),\n    'Target locations: ' + (CFG.countries || ''),\n    'Real results they allow you to mention:\\n' + (CFG.proof || '(none given)'),\n    'Never write about: ' + (CFG.avoid || '(nothing listed)'),\n    'Voice notes: ' + (CFG.voice || '(none: write plainly, short sentences, first person)'),\n    'GitHub: ' + (CFG.github || ''),\n  ].join('\\n');\n}\nfunction sys(skill, extra) {\n  return [RUNTIME_NOTE, '=== SKILL: ' + skill + ' ===', SKILLS[skill], extra || '', profileBlock(), HARD_RULES].join('\\n\\n');\n}\nfunction recentLog() {\n  return (S.log || []).slice(-25).map(l => '- ' + l).join('\\n') || '(nothing posted yet)';\n}\n\nconst r = $('Route').first().json;\nconst post = r.postText || '';\nS.log = [...(S.log || []), new Date().toISOString().slice(0, 10) + ' ' + post.split('\\n')[0].slice(0, 120)].slice(-200);\nconst res = $input.first().json || {};\nconst urn = (res.urn || res.id || '');\nif (res.error || !urn) {\n  const why = (res.error && (res.error.message || res.error.description)) || JSON.stringify(res).slice(0, 300);\n  return [{ json: { ok: false, chatId: r.chatId, messageId: r.messageId, queryId: r.queryId, text: 'NOT POSTED. LinkedIn returned an error:\\n' + why + '\\n\\nIf it mentions a token, open n8n > Credentials > LinkedIn account, click Connect, then press Approve & Post on the draft again.' } }];\n}\nreturn [{ json: { ok: true, chatId: r.chatId, messageId: r.messageId, queryId: r.queryId, text: 'POSTED to LinkedIn' + (urn ? ' (' + urn + ')' : '') + '\\n\\n' + post } }];\n"
+   },
+   "id": "3661e9a8-00dd-4b46-8ddc-6d22819572cb",
+   "name": "Mark Posted",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -100,
+    -500
+   ]
+  },
+  {
+   "parameters": {
+    "resource": "message",
+    "operation": "editMessageText",
+    "messageType": "message",
+    "chatId": "={{ $json.chatId }}",
+    "messageId": "={{ $json.messageId }}",
+    "text": "={{ $json.html || String($json.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "additionalFields": {
+     "disable_web_page_preview": true,
+     "parse_mode": "HTML"
+    }
+   },
+   "id": "a7e3d748-86ae-4213-a308-baed43e3e0b6",
+   "name": "Edit Message",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    120,
+    -500
+   ],
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram Flowzen bot"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "c6a104ad-2cfa-4ddd-a18f-4808fa508077",
+       "leftValue": "={{ $json.ok }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "399ee353-23bd-40fe-b90d-3adb4c829761",
+   "name": "Posted OK?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    10,
+    -500
+   ]
+  },
+  {
+   "parameters": {
+    "resource": "callback",
+    "operation": "answerQuery",
+    "queryId": "={{ $('Route').first().json.queryId }}",
+    "additionalFields": {}
+   },
+   "id": "91ef563b-f62c-43d8-887c-35e8fa062711",
+   "name": "Answer Button",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    340,
+    -500
+   ],
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram Flowzen bot"
+    }
+   },
+   "onError": "continueRegularOutput"
+  }
+ ],
+ "connections": {
+  "Setup Form": {
+   "main": [
+    [
+     {
+      "node": "Save Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Telegram Trigger": {
+   "main": [
+    [
+     {
+      "node": "Route",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Route": {
+   "main": [
+    [
+     {
+      "node": "Mode",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Weekly Plan (Mon 9am)": {
+   "main": [
+    [
+     {
+      "node": "Prep Plan",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Daily Draft (4pm)": {
+   "main": [
+    [
+     {
+      "node": "Prep Daily Post",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Monthly Profile (1st)": {
+   "main": [
+    [
+     {
+      "node": "Prep Profile",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prospects (10am)": {
+   "main": [
+    [
+     {
+      "node": "Prep Prospect Search",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prep Prospect Search": {
+   "main": [
+    [
+     {
+      "node": "Serper Profiles",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Serper Profiles": {
+   "main": [
+    [
+     {
+      "node": "Prep DM Notes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Comment Finder": {
+   "main": [
+    [
+     {
+      "node": "Prep Comment Search",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prep Comment Search": {
+   "main": [
+    [
+     {
+      "node": "Serper Posts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Serper Posts": {
+   "main": [
+    [
+     {
+      "node": "Prep Comments",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Mode": {
+   "main": [
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "LinkedIn Me",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Prep Daily Post",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Edit Message",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Prep Plan",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Prep Prospect Search",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Prep Comment Search",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prep Plan": {
+   "main": [
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prep Daily Post": {
+   "main": [
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prep Profile": {
+   "main": [
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prep DM Notes": {
+   "main": [
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prep Comments": {
+   "main": [
+    [
+     {
+      "node": "Pack",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pack": {
+   "main": [
+    [
+     {
+      "node": "Needs AI?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Needs AI?": {
+   "main": [
+    [
+     {
+      "node": "Gemini",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Post-process",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini": {
+   "main": [
+    [
+     {
+      "node": "Post-process",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Post-process": {
+   "main": [
+    [
+     {
+      "node": "Is Draft?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Is Draft?": {
+   "main": [
+    [
+     {
+      "node": "Send Draft",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Send Text",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save Config": {
+   "main": [
+    [
+     {
+      "node": "Send Text",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "LinkedIn Me": {
+   "main": [
+    [
+     {
+      "node": "LinkedIn Post",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "LinkedIn Post": {
+   "main": [
+    [
+     {
+      "node": "Mark Posted",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Mark Posted": {
+   "main": [
+    [
+     {
+      "node": "Posted OK?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Posted OK?": {
+   "main": [
+    [
+     {
+      "node": "Edit Message",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Send Text",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Edit Message": {
+   "main": [
+    [
+     {
+      "node": "Answer Button",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "Asia/Karachi",
+  "saveManualExecutions": true
+ },
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": false
+ }
+}
