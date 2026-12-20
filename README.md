@@ -1,4 +1,4 @@
-# Flowzen LinkedIn Agent
+# Shubee LinkedIn Agent
 
 A LinkedIn growth assistant that runs 24/7 in **n8n** and talks to you on **Telegram**.
 
@@ -10,7 +10,7 @@ drafts the note or comment for you.
 You stay in control: nothing goes on LinkedIn until you tap Approve, and connection
 requests and comments are sent by you. That keeps your account inside LinkedIn's rules.
 
-Built by [Flowzen AI Agents](https://www.linkedin.com/company/flowzen-ai-agents/).
+Built by [Muhammad Sohaib](https://www.linkedin.com/company/flowzen-ai-agents/).
 
 ---
 
@@ -183,6 +183,6 @@ setup form again (settings live in the workflow's own storage).
 
 - LinkedIn skill pack (prompts in `skills/`) by Jake Schincariol,
   [github.com/Jakeschincariol/linkedin-agent-skill](https://github.com/Jakeschincariol/linkedin-agent-skill), MIT.
-- n8n workflow, Telegram bot and packaging by Flowzen AI Agents, MIT. See [LICENSE](LICENSE).
+- n8n workflow, Telegram bot and packaging by Muhammad Sohaib, MIT. See [LICENSE](LICENSE).
 
 This project is not affiliated with or endorsed by LinkedIn, Telegram, Google or Serper.
