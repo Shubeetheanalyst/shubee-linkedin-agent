@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Flowzen LinkedIn Agent</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1b2430; --muted: #5b6675; --line: #e3e7ec; --accent: #0a66c2; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f141a; --fg: #e8edf2; --muted: #9aa6b2; --line: #263241; --accent: #6cb4ff; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+  p, li { color: var(--fg); }
+  .muted { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: .95rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy policy</h1>
+  <p class="muted">Flowzen LinkedIn Agent · last updated 21 December 2026</p>
+
+  <p>Flowzen LinkedIn Agent is an n8n workflow that each user installs and runs on
+  their own n8n server. It helps that user plan, draft and publish posts on their own
+  LinkedIn account. This page explains what data the LinkedIn app connected to it uses.</p>
+
+  <h2>Who runs it</h2>
+  <p>Each installation is run by the person who installed it, on their own n8n server.
+  Flowzen AI Agents, the publisher of this workflow, does not operate a central server
+  and does not receive your data.</p>
+
+  <h2>What the LinkedIn app accesses</h2>
+  <ul>
+    <li><strong>openid, profile, email</strong>: to identify the signed-in member so posts
+    are published as that member.</li>
+    <li><strong>w_member_social</strong>: to publish a post on the member's behalf, only
+    after the member taps Approve on that exact text.</li>
+  </ul>
+  <p>The app does not read your feed, messages, connections or other members' data.</p>
+
+  <h2>Where data goes</h2>
+  <table>
+    <tr><th>Service</th><th>What is sent</th><th>Why</th></tr>
+    <tr><td>Your n8n server</td><td>Your setup-form answers, weekly plan, recent post first lines</td><td>Stored in the workflow so drafts follow your settings</td></tr>
+    <tr><td>Google Gemini API</td><td>Your setup-form answers, public GitHub README text, text you paste to the bot</td><td>To write drafts</td></tr>
+    <tr><td>Serper.dev</td><td>Search phrases built from your target roles, places and keywords</td><td>To find public profiles and posts</td></tr>
+    <tr><td>Telegram</td><td>Drafts, plans, lists, and your replies to the bot</td><td>To deliver them to you</td></tr>
+    <tr><td>LinkedIn</td><td>The post text you approved</td><td>To publish it</td></tr>
+  </table>
+  <p>Each service handles data under its own privacy policy.</p>
+
+  <h2>Retention and deletion</h2>
+  <p>Data stays on your n8n server until you delete the workflow or its executions. You
+  can revoke LinkedIn access any time in LinkedIn Settings → Data privacy → Permitted
+  services.</p>
+
+  <h2>Contact</h2>
+  <p>Questions: message <a href="https://www.linkedin.com/company/flowzen-ai-agents/">Flowzen AI Agents on LinkedIn</a>.</p>
+</main>
+</body>
+</html>
